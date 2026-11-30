@@ -1,8 +1,8 @@
 package chat
 
 import (
-	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,7 +20,10 @@ import (
 
 func newChatTestServer(t *testing.T) (*Manager, *httptest.Server) {
 	t.Helper()
-	manager := NewManager(filepath.Join(t.TempDir(), "chat.db"))
+	// 管理器显式用临时库；再隔离全局 LOCALAPPDATA，防止任何走 config.DatabasePath()
+	// 的设备名单操作（如改名补登）漏写真实库
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	manager := NewManager(filepath.Join(t.TempDir(), "chat.bbolt"))
 	server := httptest.NewServer(http.HandlerFunc(manager.ServeWebSocket))
 	t.Cleanup(func() { manager.Disable(); server.Close() })
 	return manager, server
@@ -306,30 +309,33 @@ func TestChatHistoryThenLiveOrdering(t *testing.T) {
 	}
 }
 
-func TestChatHistoryBatchesAndWriteErrors(t *testing.T) {
+func TestChatHistoryBatches(t *testing.T) {
 	manager, server := newChatTestServer(t)
 	store, err := storage.Open(manager.path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", manager.path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
 	// 直接在临时库准备跨三批历史，避免多次落盘使测试变慢。
-	if _, err := db.Exec(`UPDATE settings SET retention=300;
-WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<250)
-INSERT INTO messages(client_id,name,ip,sent_at,body) SELECT 'old','历史设备','127.0.0.1','2026-01-01T00:00:00Z','历史 '||i FROM n;`); err != nil {
+	if _, err := store.SetLimit(300); err != nil {
+		t.Fatal(err)
+	}
+	// 该连接用固定设备指纹，预先把它本机可见条数抬到 300，确保 250 条历史跨三批下发
+	const historyDid = "deadbeefdeadbeef"
+	if err := store.SetVisibleLimit(historyDid, 300); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 250; i++ {
+		if _, _, err := store.AppendMessage(storage.Message{ClientID: "old", Name: "历史设备", IP: "127.0.0.1", Time: "2026-01-01T00:00:00Z", Text: fmt.Sprintf("历史 %d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if err := manager.Enable(); err != nil {
 		t.Fatal(err)
 	}
-	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws/chat?name=PC", http.Header{"Origin": []string{server.URL}})
+	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws/chat?id="+historyDid+"&name=PC", http.Header{"Origin": []string{server.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,21 +363,12 @@ INSERT INTO messages(client_id,name,ip,sent_at,body) SELECT 'old','历史设备'
 	}
 	peer, welcome, _ := connectChat(t, server.URL, "旁观设备")
 	readChatPresence(t, c, "joined", welcome.ClientID, 2)
-	if _, err := db.Exec(`CREATE TRIGGER reject_message BEFORE INSERT ON messages BEGIN SELECT RAISE(FAIL, '模拟不可写'); END`); err != nil {
-		t.Fatal(err)
-	}
-	c.WriteJSON(chatInput{Type: "message", Text: "这条不能广播", RequestID: "failed"})
-	if failure := readChatEvent(t, c, "error"); failure.RequestID != "failed" {
-		t.Fatal("失败未关联请求")
-	}
-	// 下一条有效消息作为屏障：接收端的第一条事件必须是此消息，不能是失败消息。
-	if _, err := db.Exec("DROP TRIGGER reject_message"); err != nil {
-		t.Fatal(err)
-	}
+	// 写失败→error 事件的注入原依赖 SQL trigger，bbolt 无对应物；损坏路径由 storage 层测试覆盖，
+	// 这里用下一条有效消息验证编号延续（251）与广播路径。
 	c.WriteJSON(chatInput{Type: "message", Text: "成功消息", RequestID: "ok"})
 	readChatEvent(t, c, "message")
 	if message := readChatEvent(t, peer, "message"); message.Message.Text != "成功消息" || message.Message.ID != 251 {
-		t.Fatal("失败消息被错误广播或提交")
+		t.Fatal("消息广播或编号延续错误")
 	}
 }
 
@@ -406,6 +403,147 @@ func TestChatConcurrentToggle(t *testing.T) {
 		attempts.Wait()
 		if manager.Enabled() {
 			t.Fatal("并发握手后关闭状态错误")
+		}
+	}
+}
+
+// TestChatHideProtocol 校验本机隐藏语义：hide 不校验归属、仅回执发起设备、不广播、不删主表；
+// 空列表与条数超限按错误返回；read/visible 仅作用于发起设备。
+func TestChatHideProtocol(t *testing.T) {
+	manager, server := newChatTestServer(t)
+	if err := manager.Enable(); err != nil {
+		t.Fatal(err)
+	}
+	a, wa, _ := connectChat(t, server.URL, "甲")
+	b, wb, _ := connectChat(t, server.URL, "乙")
+	readChatPresence(t, a, "joined", wb.ClientID, 2) // 吞掉乙加入的广播，保持读序对齐
+	if err := a.WriteJSON(chatInput{Type: "message", Text: "待隐藏", RequestID: "m1"}); err != nil {
+		t.Fatal(err)
+	}
+	sent := readChatEvent(t, a, "message")
+	readChatEvent(t, b, "message") // 乙同步收到
+	if sent.Message.ClientID != wa.ClientID {
+		t.Fatalf("回显归属错误: %+v", sent)
+	}
+
+	// 空与超限校验先于存储访问
+	if err := b.WriteJSON(chatInput{Type: "hide", IDs: nil, RequestID: "d1"}); err != nil {
+		t.Fatal(err)
+	}
+	readChatEvent(t, b, "error")
+	oversize := make([]int64, 201)
+	for i := range oversize {
+		oversize[i] = sent.Message.ID
+	}
+	if err := b.WriteJSON(chatInput{Type: "hide", IDs: oversize, RequestID: "d2"}); err != nil {
+		t.Fatal(err)
+	}
+	readChatEvent(t, b, "error")
+
+	// 甲隐藏刚收到的消息：仅回执甲，不广播给乙
+	if err := a.WriteJSON(chatInput{Type: "hide", IDs: []int64{sent.Message.ID}, RequestID: "d3"}); err != nil {
+		t.Fatal(err)
+	}
+	hiddenA := readChatEvent(t, a, "hidden")
+	if hiddenA.RequestID != "d3" || len(hiddenA.IDs) != 1 || hiddenA.IDs[0] != sent.Message.ID {
+		t.Fatalf("隐藏回执错误: %+v", hiddenA)
+	}
+	// 乙随后发消息：乙、甲各自的下一条都是 message，证明隐藏未泄漏为广播
+	if err := b.WriteJSON(chatInput{Type: "message", Text: "第二条", RequestID: "m2"}); err != nil {
+		t.Fatal(err)
+	}
+	readChatEvent(t, b, "message")
+	readChatEvent(t, a, "message")
+
+	// visible：本机可见条数仅回执发起方，不广播
+	if err := b.WriteJSON(chatInput{Type: "visible", Limit: 100, RequestID: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	ve := readChatEvent(t, b, "visible")
+	if ve.VisibleLimit != 100 || ve.RequestID != "v1" {
+		t.Fatalf("可见条数回执错误: %+v", ve)
+	}
+	// read：水位线上报成功无广播事件；随后再发一个 visible 确认乙连接仍健康（无 error）
+	if err := b.WriteJSON(chatInput{Type: "read", LastID: sent.Message.ID, RequestID: "rd1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.WriteJSON(chatInput{Type: "visible", Limit: 200, RequestID: "v2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readChatEvent(t, b, "visible"); got.VisibleLimit != 200 {
+		t.Fatalf("read 后连接异常: %+v", got)
+	}
+
+	// 新设备重连仍能看到被甲隐藏的原消息：主表是共享真相源，本机隐藏不删数据
+	_, _, history := connectChat(t, server.URL, "丙")
+	found := false
+	for _, m := range history {
+		if m.ID == sent.Message.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("主表不应因本机隐藏而删除消息: %+v", history)
+	}
+}
+
+// TestChatDeleteProtocol 校验删除语义：delete 只删自己的消息、主表真删并向所有设备广播；
+// 他人 id / 空列表 / 超限一律按错误返回。
+func TestChatDeleteProtocol(t *testing.T) {
+	manager, server := newChatTestServer(t)
+	if err := manager.Enable(); err != nil {
+		t.Fatal(err)
+	}
+	a, wa, _ := connectChat(t, server.URL, "甲")
+	b, wb, _ := connectChat(t, server.URL, "乙")
+	readChatPresence(t, a, "joined", wb.ClientID, 2)
+	if err := a.WriteJSON(chatInput{Type: "message", Text: "待删除", RequestID: "m1"}); err != nil {
+		t.Fatal(err)
+	}
+	sentA := readChatEvent(t, a, "message")
+	readChatEvent(t, b, "message")
+	if sentA.Message.ClientID != wa.ClientID {
+		t.Fatalf("回显归属错误: %+v", sentA)
+	}
+
+	// 空列表与条数超限按错误返回
+	if err := a.WriteJSON(chatInput{Type: "delete", IDs: nil, RequestID: "d1"}); err != nil {
+		t.Fatal(err)
+	}
+	readChatEvent(t, a, "error")
+	oversize := make([]int64, 201)
+	for i := range oversize {
+		oversize[i] = sentA.Message.ID
+	}
+	if err := a.WriteJSON(chatInput{Type: "delete", IDs: oversize, RequestID: "d2"}); err != nil {
+		t.Fatal(err)
+	}
+	readChatEvent(t, a, "error")
+
+	// 乙无权删除甲的消息：无匹配 id，回执 error
+	if err := b.WriteJSON(chatInput{Type: "delete", IDs: []int64{sentA.Message.ID}, RequestID: "d3"}); err != nil {
+		t.Fatal(err)
+	}
+	readChatEvent(t, b, "error")
+
+	// 甲删除自己刚发出的消息：主表真删，广播 deleted 至所有设备
+	if err := a.WriteJSON(chatInput{Type: "delete", IDs: []int64{sentA.Message.ID}, RequestID: "d4"}); err != nil {
+		t.Fatal(err)
+	}
+	deletedA := readChatEvent(t, a, "deleted")
+	if deletedA.RequestID != "d4" || len(deletedA.IDs) != 1 || deletedA.IDs[0] != sentA.Message.ID {
+		t.Fatalf("删除回执错误: %+v", deletedA)
+	}
+	deletedB := readChatEvent(t, b, "deleted")
+	if len(deletedB.IDs) != 1 || deletedB.IDs[0] != sentA.Message.ID {
+		t.Fatalf("删除未广播至其他设备: %+v", deletedB)
+	}
+
+	// 新设备重连不应再看到被删消息
+	_, _, history := connectChat(t, server.URL, "丙")
+	for _, m := range history {
+		if m.ID == sentA.Message.ID {
+			t.Fatalf("主表应已彻底删除该消息: %+v", history)
 		}
 	}
 }

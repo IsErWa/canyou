@@ -185,6 +185,24 @@ func (controller *controller) onWindowClose(*winc.Event) {
 	winc.Exit()
 }
 
+// onToggleZipMode 打包模式一键切换并持久化：直装（store，不压缩、预报总大小看进度）↔ 压缩（deflate）。
+// 热更新即刻生效于下一个打包请求，无需重启服务，进行中的传输不受影响
+func (controller *controller) onToggleZipMode(*winc.Event) {
+	cfg := controller.collectConfig()
+	if cfg.ZipMode == config.ZipModeDeflate {
+		cfg.ZipMode = config.ZipModeStore
+	} else {
+		cfg.ZipMode = config.ZipModeDeflate
+	}
+	if err := cfg.Save(); err != nil {
+		winc.Errorf(controller.mainWindow, errSaveZipMode, err)
+		return
+	}
+	controller.config = cfg
+	controller.fileServer.SetZipMode(cfg.ZipMode)
+	controller.updateZipModeButton()
+}
+
 // onCopyAddress 将当前访问地址复制到系统剪贴板
 func (controller *controller) onCopyAddress(*winc.Event) {
 	if controller.currentURL == "" {

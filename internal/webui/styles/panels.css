@@ -21,7 +21,7 @@
 .chat-chat{overflow:hidden;position:relative}
 .chat-log{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;padding:8px 2px 12px}
 .chat-empty{font-size:12px;text-align:center;color:var(--muted);padding:18px 0}
-.chat-msg-row{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px}
+.chat-msg-row{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;position:relative}
 .chat-msg-row.own{flex-direction:row-reverse}
 .chat-msg-row .chat-message{margin:0;min-width:0;max-width:calc(100% - 44px)}
 .chat-msg-row .chat-avatar{width:32px;height:32px;flex:none;font-size:14px}
@@ -44,6 +44,22 @@
 .chat-offline-title{font-size:14px;font-weight:650}
 .chat-offline-text{font-size:12px;color:var(--muted);overflow-wrap:anywhere;max-width:320px}
 .chat-offline .btn{margin-top:8px;width:auto;min-width:96px;height:38px;padding:8px 20px;font-size:14px;border-radius:10px}
+/* 单击复制的气泡提示：在聊天页水平垂直居中，加 show 淡入，移除后 opacity 过渡慢慢淡出 */
+.chat-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-44%);z-index:20;max-width:70%;padding:10px 20px;border-radius:20px;background:rgba(23,26,33,.92);color:#fff;font-size:14px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:opacity .8s ease,transform .8s ease}
+.chat-toast.show{opacity:1;transform:translate(-50%,-50%);transition:opacity .2s ease,transform .2s ease}
+/* 长按多选：屏蔽系统长按弹层，勾选圈挂在气泡行左侧 */
+#chatLog .chat-msg-row{-webkit-touch-callout:none;user-select:none}
+.chat-msg-row.selectable{padding-left:34px}
+.chat-check{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--muted);background:var(--card);transition:background .15s,border-color .15s}
+.chat-msg-row.selected .chat-check{background:var(--accent);border-color:var(--accent)}
+.chat-msg-row.selected .chat-check::after{content:'';position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+/* 多选底部悬浮操作条 */
+.chat-selectbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:8;display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--card);box-shadow:0 8px 24px rgba(20,25,40,.18)}
+.chat-selectbar span{font-size:13px;color:var(--muted)}
+.chat-select-btn{margin-left:auto;appearance:none;border:1px solid var(--border);background:transparent;color:inherit;font-size:13px;font-weight:600;padding:8px 16px;border-radius:10px;min-width:64px;cursor:pointer}
+.chat-select-btn.danger{border:0;background:#e5484d;color:#fff}
+.chat-select-btn:disabled{opacity:.45;cursor:not-allowed}
+@media(pointer:coarse){.chat-select-btn{min-width:76px;min-height:40px}}
 /* 统一细滚动条：Firefox 用 scrollbar-*，Webkit 隐藏原生箭头按钮并画圆角滑块 */
 .chat-log,#chatDeviceList,.panel-page{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 .tool-panel ::-webkit-scrollbar{width:8px;height:8px}
@@ -98,3 +114,52 @@ body.keyboard-open .chat-compose{display:grid;grid-template-columns:minmax(0,1fr
 body.keyboard-open .chat-compose-actions{margin-top:0}
 body.keyboard-open .tool-panel .chat-compose textarea{max-height:64px}
 @media(max-height:500px){.chat-identity,.chat-compose-hint{display:none}.tool-panel{gap:6px;padding:8px 12px}.chat-compose{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;padding-top:4px}.tool-panel .chat-compose textarea{max-height:64px}.chat-compose-actions{margin-top:0}.chat-head h2{font-size:14px}}
+/* 下载记录面板 */
+.download-summary{font-size:12px;color:var(--muted);padding:2px 0}
+.download-filters{display:flex;flex-wrap:wrap;gap:6px}
+.download-filter{border:1px solid var(--border);background:var(--bg);color:var(--muted);border-radius:999px;padding:5px 14px;font-size:12px;cursor:pointer}
+.download-filter.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+#downloadList{border-top:1px solid var(--border);padding-top:4px}
+.download-item{padding:9px 2px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;position:relative}
+.download-item.selectable{padding-left:36px;cursor:pointer}
+.download-check{position:absolute;left:8px;top:12px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--muted);background:var(--card);transition:background .15s,border-color .15s}
+.download-item.selected .download-check{background:var(--accent);border-color:var(--accent)}
+.download-item.selected .download-check::after{content:'';position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.download-item.running .download-check{opacity:.3;cursor:not-allowed}
+.download-item:last-child{border-bottom:0}
+.download-item-head{display:flex;align-items:center;gap:8px}
+.download-kind{flex:none;font-size:10px;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.download-item.kind-file .download-kind{background:rgba(52,199,123,.16);color:#2fa463}
+.download-item.kind-zip .download-kind{background:rgba(90,140,255,.16);color:#5a8cff}
+.download-item.kind-preview .download-kind{background:rgba(255,159,64,.16);color:#d98324}
+.download-name{font-size:13px;font-weight:600;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.download-name.has-detail{cursor:pointer;color:var(--accent);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.download-name.has-detail:hover{text-decoration-style:solid}
+.download-flag{flex:none;font-size:10px;font-weight:600;color:var(--bad)}
+.download-flag.running{color:var(--accent);animation:downloadPulse 1.4s ease-in-out infinite}
+.download-flag.done{color:#2fa463}
+@keyframes downloadPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.download-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.download-time{margin-left:auto}
+.download-paths{font-size:11px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 8px;max-height:120px;overflow:auto}
+.download-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.download-path.more{font-style:italic;opacity:.8}
+.download-detail{padding:16px 18px 18px}
+.download-detail .chat-head{padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.download-detail .chat-head h2{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.download-detail-body{max-height:60vh;overflow:auto;scrollbar-width:thin}
+.download-detail-table{width:100%;border-collapse:collapse;font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+.download-detail-table th,.download-detail-table td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+.download-detail-table th{position:sticky;top:0;background:var(--bg);color:var(--muted);font-weight:600;font-size:11px;z-index:1}
+.download-detail-table tr:last-child td{border-bottom:0}
+.download-detail-table .detail-name{max-width:min(420px,50vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.download-detail-table .detail-time{width:150px;color:var(--muted);white-space:nowrap}
+.download-detail-table .detail-size{width:88px;color:var(--muted);text-align:right}
+#downloadLimit{width:96px;font-size:12px}
+.download-select-toggle{margin-left:auto}
+.download-selectbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.download-selectbar span{font-size:13px;color:var(--muted)}
+.download-selectbar .tbtn{margin-left:8px}
+.download-selectbar .tbtn:first-of-type{margin-left:auto}
+.tbtn.danger{border-color:rgba(229,72,77,.5);color:#e5484d}
+.tbtn.danger:hover:not(:disabled){background:rgba(229,72,77,.12)}

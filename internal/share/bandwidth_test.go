@@ -21,10 +21,15 @@ import (
 
 	"Canyou/internal/bandwidth"
 	"Canyou/internal/config"
+	"Canyou/internal/storage"
 )
 
 func bandwidthHandler(t *testing.T, limits config.BandwidthLimits) (http.Handler, *bandwidth.Manager, []byte, string) {
 	t.Helper()
+	// 隔离 bbolt 单例句柄路径，避免与本机正在运行的 Canyou 争抢文件锁；
+	// 下载记账 Begin/Complete 都会写库，未指定 LOCALAPPDATA 时测试会踩到用户真实数据目录。
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Cleanup(func() { storage.CloseAll() })
 	root, uploads := t.TempDir(), t.TempDir()
 	data := make([]byte, 64*1024)
 	if _, err := rand.Read(data); err != nil {
@@ -37,7 +42,7 @@ func bandwidthHandler(t *testing.T, limits config.BandwidthLimits) (http.Handler
 	if err := manager.Update(limits); err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(root, uploads, nil, "dev", manager), manager, data, uploads
+	return NewHandler(root, uploads, nil, "dev", manager, nil), manager, data, uploads
 }
 
 func TestBandwidthConcurrentDownloads(t *testing.T) {

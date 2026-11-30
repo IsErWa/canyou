@@ -3,7 +3,6 @@ package gate
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -19,7 +18,7 @@ import (
 
 // Gate 设备门禁：设置密码后，只放行携带已授权设备 UUID 的请求。
 // UUID 由浏览器端计算并自报（能放 header 就放 X-Device-ID，导航/下载类放 ?did=，WebSocket 放 ?id=），
-// 首次验证通过的设备 UUID 记入允许名单、持久化在聊天记录同一个 SQLite 库的 allowed_devices 表；
+// 首次验证通过的设备 UUID 记入允许名单、持久化在聊天记录同一个 bbolt 库的 devices 桶；
 // 身份可被刻意伪造，属"防无意访问"的已知取舍。
 type Gate struct {
 	mu           sync.Mutex
@@ -82,7 +81,7 @@ func (gate *Gate) authorize(did, name, remoteAddr string) (int64, string, string
 	gate.mu.Lock()
 	defer gate.mu.Unlock()
 	id, storedName, theme, err := gate.deviceInfo(did)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		if err = storage.RegisterDevice(did, device.WithIPTail(name, remoteAddr), device.RandomAvatarColor()); err == nil {
 			id, storedName, theme, err = gate.deviceInfo(did)
 		}
@@ -202,7 +201,7 @@ func (gate *Gate) serveAPI(writer http.ResponseWriter, request *http.Request) {
 			return
 		}
 		id, name, theme, err := gate.checkDevice(body.Did)
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			writeGateJSON(writer, http.StatusOK, map[string]any{"ok": false, "allowed": false, "requiresPassword": gate.enabled()})
 			return
 		}
@@ -241,7 +240,7 @@ func (gate *Gate) serveAPI(writer http.ResponseWriter, request *http.Request) {
 			}
 		}
 		err := storage.SetDeviceTheme(body.Did, body.Theme)
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			writeGateJSON(writer, http.StatusForbidden, map[string]any{"ok": false, "message": "设备未登记，请刷新页面重新授权"})
 			return
 		}

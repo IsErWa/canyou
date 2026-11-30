@@ -20,15 +20,15 @@
     });
   };
   var saved=window.canyouReadUI(), wide=window.matchMedia('(min-width:1100px)');
-  function validView(view){return ['files','chat','devices','settings'].includes(view);}
+  function validView(view){return ['files','chat','devices','settings','downloads'].includes(view);}
   var legacyPage=['chat','devices','settings'].includes(saved.page) ? saved.page : 'chat';
   var legacyDesktop=typeof saved.desktopChatOpen==='boolean' ? saved.desktopChatOpen : (typeof saved.chat==='boolean' ? saved.chat : true);
   var legacyCompact=saved.compactView==='chat'||saved.compactView==='files' ? saved.compactView==='chat' : saved.chat===true;
   var desktop=saved.navigationVersion===2 ? (validView(saved.desktopView) ? saved.desktopView : 'chat') : (legacyDesktop ? legacyPage : 'files');
   var compact=saved.navigationVersion===2 ? (validView(saved.compactView) ? saved.compactView : 'files') : (legacyCompact ? legacyPage : 'files');
   var files=document.getElementById('filesPanel'), list=document.getElementById('fileList');
-  var panels={chat:document.getElementById('chatPanel'),devices:document.getElementById('devicesPanel'),settings:document.getElementById('settingsPanel')};
-  var entries={chat:document.getElementById('chatToggle'),devices:document.getElementById('chatDevicesToggle'),settings:document.getElementById('chatSettingsToggle')};
+  var panels={chat:document.getElementById('chatPanel'),devices:document.getElementById('devicesPanel'),settings:document.getElementById('settingsPanel'),downloads:document.getElementById('downloadsPanel')};
+  var entries={chat:document.getElementById('chatToggle'),devices:document.getElementById('chatDevicesToggle'),settings:document.getElementById('chatSettingsToggle'),downloads:document.getElementById('chatDownloadsToggle')};
   var filesTab=document.getElementById('filesTab'), chatTab=document.getElementById('chatTab');
   var fileScroll=0, scrollPositions={};
   function currentView(){var view=wide.matches ? desktop : compact;return view==='files'||panels[view] ? view : 'files';}

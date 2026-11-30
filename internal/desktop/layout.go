@@ -121,20 +121,26 @@ func (controller *controller) buildQRArea() {
 
 	controller.copyButton = winc.NewPushButton(controller.mainWindow)
 	controller.copyButton.SetText(buttonCopyURL)
-	setBounds(controller.copyButton, 280, 213, 76, 25)
+	setBounds(controller.copyButton, 280, 196, 76, 25)
 	controller.copyButton.SetEnabled(false)
 	controller.copyButton.OnClick().Bind(controller.onCopyAddress)
 
 	controller.openButton = winc.NewPushButton(controller.mainWindow)
 	controller.openButton.SetText(buttonOpen)
-	setBounds(controller.openButton, 280, 263, 76, 25)
+	setBounds(controller.openButton, 280, 232, 76, 25)
 	controller.openButton.SetEnabled(false)
 	controller.openButton.OnClick().Bind(controller.onOpenAddress)
 
 	controller.bandwidthButton = winc.NewPushButton(controller.mainWindow)
 	controller.bandwidthButton.SetText(buttonBandwidth)
-	setBounds(controller.bandwidthButton, 280, 303, 76, 25)
+	setBounds(controller.bandwidthButton, 280, 268, 76, 25)
 	controller.bandwidthButton.OnClick().Bind(controller.onBandwidthSettings)
+
+	// 打包模式一键切换：直装（store，不压缩可看进度）↔ 压缩（deflate），文字即当前模式
+	controller.zipModeButton = winc.NewPushButton(controller.mainWindow)
+	setBounds(controller.zipModeButton, 280, 304, 76, 25)
+	controller.zipModeButton.OnClick().Bind(controller.onToggleZipMode)
+	controller.updateZipModeButton()
 
 	controller.qrImageView = winc.NewImageView(controller.mainWindow)
 	setBounds(controller.qrImageView, 25, 200, qrImagePixelSize, qrImagePixelSize)
@@ -145,13 +151,13 @@ func (controller *controller) buildQRArea() {
 	setBounds(controller.qrHintLabel, 25, 290, 200, 20)
 
 	controller.statusLabel = newStatusLabelView(controller.mainWindow)
-	setBounds(controller.statusLabel, 294, 339, 76, 18)
+	setBounds(controller.statusLabel, 294, 332, 76, 18)
 	controller.statusLabel.SetFont(controller.boldFont)
 	controller.statusLabel.setStatus(statusIdle, statusColorIdle)
 
 	controller.shareButton = winc.NewPushButton(controller.mainWindow)
 	controller.shareButton.SetText(buttonStart)
-	setBounds(controller.shareButton, 280, 361, 76, 28)
+	setBounds(controller.shareButton, 280, 356, 76, 28)
 	controller.shareButton.OnClick().Bind(controller.onToggleService)
 }
 

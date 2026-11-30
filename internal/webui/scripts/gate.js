@@ -5,7 +5,7 @@
   var note=document.getElementById('gateNote'), form=document.getElementById('gateForm');
   var pass=document.getElementById('gatePass'), btn=document.getElementById('gateBtn'), err=document.getElementById('gateError');
   function showError(message){ showForm(message); btn.disabled=false; }
-  function unlock(password){return window.canyouTheme.request('/gate/unlock',{did:did,password:password,name:window.canyouDeviceName?canyouDeviceName():''});}
+  function unlock(password){return window.canyouTheme.request('/gate/unlock',{did:did,password:password,name:window.canyouDeviceType?canyouDeviceType():''});}
   function accept(data){if(!data.ok||!data.allowed)throw new Error('验证失败，请重试');window.canyouTheme.accept(data.theme);into();}
   function showForm(tip){ if(form.hidden){ note.hidden=true; form.hidden=false; pass.focus(); } err.textContent=tip; err.hidden=!tip; }
   // 带着当前 did 跳回原目标：canyouWithDid 会先清掉旧链接残留的 did，避免失效身份卡在参数首位死循环

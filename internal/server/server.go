@@ -8,12 +8,14 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"syscall"
 
 	"Canyou/internal/bandwidth"
 	"Canyou/internal/chat"
 	"Canyou/internal/config"
 	"Canyou/internal/gate"
+	"Canyou/internal/storage"
 )
 
 // ErrServerAlreadyRunning 服务已在运行中，禁止重复启动
@@ -30,11 +32,14 @@ type FileServer struct {
 	version  string
 	limits   *bandwidth.Manager
 	cancel   context.CancelFunc
+	zipStore atomic.Bool // 多文件打包用 store（不压缩、预报总大小）还是 deflate（流式压缩）；可热切换
 }
 
 // NewFileServer 创建一个处于空闲状态的共享服务实例
 func NewFileServer(version string) *FileServer {
-	return &FileServer{gate: gate.New(version), version: version, limits: bandwidth.New()}
+	server := &FileServer{gate: gate.New(version), version: version, limits: bandwidth.New()}
+	server.zipStore.Store(true) // 产品默认 store：浏览器可显示下载百分比
+	return server
 }
 
 // Windows Winsock 监听失败的常见错误码。
@@ -81,10 +86,14 @@ func (server *FileServer) Start(viewDir, uploadDir string, port int) error {
 	if err := server.chat.Enable(); err != nil {
 		log.Println("打开消息失败:", err)
 	}
+	// 进程重启前遗留在 running 状态的下载记录不可能再被更新，统一改写为 aborted，避免面板永远显示下载中
+	if err := storage.MarkStaleRunning(); err != nil {
+		log.Println("清理遗留下载记录失败:", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	server.cancel = cancel
 	httpSrv := &http.Server{
-		Handler:     server.gate.Wrap(NewHandler(viewDir, uploadDir, server.chat, server.version, server.limits)),
+		Handler:     server.gate.Wrap(NewHandler(viewDir, uploadDir, server.chat, server.version, server.limits, server.ZipIsStore)),
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 	server.httpSrv = httpSrv
@@ -132,6 +141,17 @@ func (server *FileServer) SetAccessPasswordHash(hash string) {
 // SetBandwidthLimits 热更新所有文件传输的共享配额，不重启服务或聊天室。
 func (server *FileServer) SetBandwidthLimits(limits config.BandwidthLimits) error {
 	return server.limits.Update(limits)
+}
+
+// SetZipMode 热更新多文件打包模式（config.ZipModeStore / ZipModeDeflate），下一个打包请求即生效；
+// 非 deflate 的取值一律按默认的 store 处理，进行中的传输不受影响
+func (server *FileServer) SetZipMode(mode string) {
+	server.zipStore.Store(mode != config.ZipModeDeflate)
+}
+
+// ZipIsStore 报告当前打包模式是否为 store（不压缩、预报总大小）
+func (server *FileServer) ZipIsStore() bool {
+	return server.zipStore.Load()
 }
 
 // IsRunning 返回服务当前是否处于运行状态

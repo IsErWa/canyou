@@ -153,6 +153,7 @@ func TestChatSurvivesIPRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer server.Stop()
+	defer storage.CloseAll() // 释放门禁侧共享 bbolt 句柄，保证临时目录可清理
 	oldFont := winc.DefaultFont
 	winc.DefaultFont = winc.NewFont("Microsoft YaHei UI", 9, 0)
 	form := winc.NewForm(nil)

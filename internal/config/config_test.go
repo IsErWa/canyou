@@ -12,7 +12,7 @@ func TestChatDatabaseLocalPath(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("LOCALAPPDATA", root)
 	got, err := DatabasePath()
-	if err != nil || got != filepath.Join(root, "Programs", "Canyou", "chat.db") {
+	if err != nil || got != filepath.Join(root, "Programs", "Canyou", "chat.bbolt") {
 		t.Fatalf("数据库路径错误: %s %v", got, err)
 	}
 }
@@ -37,7 +37,7 @@ func TestExistingConfigurationRoundTrip(t *testing.T) {
 	if err := os.WriteFile(filename, []byte(legacy), 0600); err != nil {
 		t.Fatal(err)
 	}
-	want := AppConfig{Directory: `C:\共享目录`, UploadDirectory: `C:\接收文件`, Port: "9090", SelectedIP: "192.168.1.2", PasswordHash: "legacy-hash", Password: "旧密码", Bandwidth: DefaultBandwidthLimits()}
+	want := AppConfig{Directory: `C:\共享目录`, UploadDirectory: `C:\接收文件`, Port: "9090", SelectedIP: "192.168.1.2", PasswordHash: "legacy-hash", Password: "旧密码", Bandwidth: DefaultBandwidthLimits(), ZipMode: ZipModeStore}
 	if got := LoadAppConfig(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("旧配置读取失败：%+v", got)
 	}
@@ -58,6 +58,19 @@ func TestExistingConfigurationRoundTrip(t *testing.T) {
 	}
 	if got := LoadAppConfig(); got.Port != DefaultPort {
 		t.Fatal("损坏配置没有回退")
+	}
+	// 打包模式：显式 deflate 保留，其余空值/非法值归一为默认的 store
+	if err := os.WriteFile(filename, []byte(`{"port":"8080","zip_mode":"deflate"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := LoadAppConfig(); got.ZipMode != ZipModeDeflate {
+		t.Fatal("显式 deflate 模式被覆盖")
+	}
+	if err := os.WriteFile(filename, []byte(`{"zip_mode":"bogus"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := LoadAppConfig(); got.ZipMode != ZipModeStore {
+		t.Fatal("非法打包模式没有归一为 store")
 	}
 }
 

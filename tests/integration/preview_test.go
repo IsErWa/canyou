@@ -127,7 +127,7 @@ func TestGateBrowserPreview(t *testing.T) {
 	version := os.Getenv("CANYOU_PREVIEW_VERSION")
 	gate := gate.New(version)
 	gate.SetPasswordHash(config.HashAccessPassword("1234"))
-	share := gate.Wrap(server.NewHandler(root, uploads, manager, version, limits))
+	share := gate.Wrap(server.NewHandler(root, uploads, manager, version, limits, nil))
 	done := make(chan struct{})
 	var stopOnce sync.Once
 	mux := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -239,7 +239,7 @@ func TestChatBrowserPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer manager.Disable()
-	share := server.NewHandler(root, uploads, manager, os.Getenv("CANYOU_PREVIEW_VERSION"), nil)
+	share := server.NewHandler(root, uploads, manager, os.Getenv("CANYOU_PREVIEW_VERSION"), nil, nil)
 	done := make(chan struct{})
 	var once sync.Once
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

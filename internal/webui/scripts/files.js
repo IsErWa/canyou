@@ -90,19 +90,21 @@
     var fileLabel = document.createElement('span'); fileLabel.className = 'file-label'; fileLabel.textContent = item.name; a.appendChild(fileLabel);
     if (item.isDir) a.setAttribute('data-directory', item.path);
     if (!item.isDir){
-      // identityScript 只在加载时补链一次，动态生成的文件链接要自己带 did
-      a.href = window.canyouWithDid(item.link);
+      // identityScript 只在加载时补链一次，动态生成的文件链接要自己带 did；并用 cy 标注意图供服务端分类记账
       var kind = kindOf(item.name);
       if (kind === 'image' || kind === 'video' || kind === 'audio') { // 媒体：点击弹浮层预览而非下载，下载仍走行尾按钮
+        a.href = window.canyouWithDid(item.link, 'preview');
         a.className = 'preview';
         a.setAttribute('data-path', item.path);
         a.title = (kind === 'image' ? '预览 ' : '播放 ') + item.name;
-      } else if (kind === 'blank') { // PDF/HTML/文本代码：新标签页，浏览器原生渲染
+      } else if (kind === 'blank') { // PDF/HTML/文本代码：新标签页，浏览器原生渲染，记为预览
+        a.href = window.canyouWithDid(item.link, 'preview');
         a.className = 'blank';
         a.target = '_blank';
         a.rel = 'noopener';
         a.title = '新标签页打开 ' + item.name;
       } else {
+        a.href = window.canyouWithDid(item.link, 'download');
         a.setAttribute('download', item.name);
       }
     }
@@ -117,7 +119,7 @@
       dl.title = '打包下载 ' + item.name;
     } else {
       dl.className = 'dl';
-      dl.href = window.canyouWithDid(item.link);
+      dl.href = window.canyouWithDid(item.link, 'download');
       dl.setAttribute('download', item.name);
       dl.title = '下载 ' + item.name;
     }
@@ -180,7 +182,7 @@
     if (item.kind === 'video') { el = document.createElement('video'); el.controls = true; }
     else if (item.kind === 'audio') { el = document.createElement('audio'); el.controls = true; }
     else { el = document.createElement('img'); el.alt = item.name; }
-    el.src = window.canyouWithDid(item.link); // 真实路径带 did，媒体本体与页面一样过门禁
+    el.src = window.canyouWithDid(item.link, 'preview'); // 真实路径带 did，媒体本体与页面一样过门禁
     holder.appendChild(el);
   }
   function showPreview(i){
@@ -306,7 +308,7 @@
     if (!items.length) return;
     if (items.length === 1 && !items[0].dir) { // 仅选中单个文件时直接下载原文件
       var a = document.createElement('a');
-      a.href = window.canyouWithDid(items[0].path); a.download = items[0].path.split('/').pop();
+      a.href = window.canyouWithDid(items[0].path, 'download'); a.download = items[0].path.split('/').pop();
       document.body.appendChild(a); a.click(); a.remove();
       return;
     }

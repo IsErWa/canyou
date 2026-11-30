@@ -19,7 +19,7 @@ type FilesData struct {
 
 // 白名单只包含受版本控制的嵌入源码，禁止把请求数据转成可信 JS/CSS。
 var styles = loadResources("styles", []string{"theme.css", "base.css", "panels.css", "workspace.css", "gate.css"})
-var scripts = loadResources("scripts", []string{"theme-bootstrap.js", "theme.js", "identity.js", "workspace.js", "files.js", "upload-dialog.js", "upload.js", "chat.js", "gate.js"})
+var scripts = loadResources("scripts", []string{"theme-bootstrap.js", "theme.js", "identity.js", "workspace.js", "files.js", "downloads.js", "upload-dialog.js", "upload.js", "chat.js", "gate.js"})
 
 func loadResources(dir string, names []string) map[string]string {
 	values := make(map[string]string, len(names))

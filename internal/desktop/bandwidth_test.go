@@ -14,6 +14,7 @@ import (
 
 	"Canyou/internal/config"
 	"Canyou/internal/netinfo"
+	"Canyou/internal/storage"
 
 	"github.com/tadvi/winc"
 	"github.com/tadvi/winc/w32"
@@ -32,6 +33,7 @@ func bandwidthTestController(t *testing.T) *controller {
 	ctrl.qrTempFile = filepath.Join(t.TempDir(), "qr.png")
 	t.Cleanup(func() {
 		ctrl.fileServer.Stop()
+		storage.CloseAll() // 释放门禁侧共享 bbolt 句柄，保证临时目录可清理
 		form.Close()
 		ctrl.boldFont.Dispose()
 		winc.DefaultFont.Dispose()
@@ -211,5 +213,35 @@ func TestBandwidthDialogCancelAndReload(t *testing.T) {
 		if ctrl.config.Bandwidth != limits || config.LoadAppConfig().Bandwidth != limits {
 			t.Fatal("取消修改了限速")
 		}
+	}
+}
+
+// TestZipModeToggle 打包模式按钮：默认 store、点击热更新并持久化、再点切回；位置不与他物重叠
+func TestZipModeToggle(t *testing.T) {
+	ctrl := bandwidthTestController(t)
+	if !ctrl.fileServer.ZipIsStore() || ctrl.zipModeButton.Text() != buttonZipStore {
+		t.Fatal("默认应为 store 直装模式且按钮文字同步")
+	}
+	zip := w32.GetWindowRect(ctrl.zipModeButton.Handle())
+	bandwidth := w32.GetWindowRect(ctrl.bandwidthButton.Handle())
+	status := w32.GetWindowRect(ctrl.statusLabel.Handle())
+	if zip.Top <= bandwidth.Bottom || zip.Bottom >= status.Top {
+		t.Fatal("打包模式按钮与既有控件重叠")
+	}
+	ctrl.onToggleZipMode(nil)
+	if ctrl.fileServer.ZipIsStore() || ctrl.config.ZipMode != config.ZipModeDeflate || ctrl.zipModeButton.Text() != buttonZipDeflate {
+		t.Fatalf("切换 deflate 未热更新: %+v", ctrl.config)
+	}
+	if got := config.LoadAppConfig(); got.ZipMode != config.ZipModeDeflate {
+		t.Fatal("打包模式未持久化")
+	}
+	// 其他保存路径（如目录变更触发的 saveConfig）不得丢掉用户选择的模式
+	ctrl.saveConfig()
+	if got := config.LoadAppConfig(); got.ZipMode != config.ZipModeDeflate {
+		t.Fatal("其他配置保存覆盖了打包模式")
+	}
+	ctrl.onToggleZipMode(nil)
+	if !ctrl.fileServer.ZipIsStore() || ctrl.zipModeButton.Text() != buttonZipStore {
+		t.Fatal("切回 store 失败")
 	}
 }

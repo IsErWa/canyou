@@ -64,7 +64,36 @@ func SanitizeName(name string) string {
 	return strings.TrimSpace(string(runes))
 }
 
+// stripIPTails 去掉名字末尾堆叠的 IP 尾缀段（"-1–3 位数字"），如 "电脑-76-76-76" → "电脑"。
+// 旧版前端会把带尾缀的登记名存进本地昵称，重新登记时再拼一次尾缀，名字越叠越长；
+// 登记入口先剥离残留段再拼当前尾缀。聊天改名不走这里，用户自定义名不受影响。
+func stripIPTails(name string) string {
+	for {
+		index := strings.LastIndex(name, "-")
+		if index < 0 {
+			break
+		}
+		segment := name[index+1:]
+		if segment == "" || len(segment) > 3 {
+			break
+		}
+		numeric := true
+		for _, r := range segment {
+			if !unicode.IsDigit(r) {
+				numeric = false
+				break
+			}
+		}
+		if !numeric {
+			break
+		}
+		name = name[:index]
+	}
+	return strings.TrimRight(name, "-")
+}
+
 // withIPTail 把客户端 IPv4 最后一段（1–3 位数字）拼到设备名后，区分同网段同类设备；
+// 拼接前先剥掉历史登记残留的尾缀（"电脑-74" 换 IP 后应变成 "电脑-76" 而非 "电脑-74-76"）；
 // 非 IPv4（如 IPv6）或尾段异常时保持原名
 func WithIPTail(name, remoteAddr string) string {
 	host, _, err := net.SplitHostPort(remoteAddr)
@@ -84,7 +113,7 @@ func WithIPTail(name, remoteAddr string) string {
 			return name
 		}
 	}
-	name = SanitizeName(name)
+	name = stripIPTails(SanitizeName(name))
 	if name == "" {
 		name = "设备"
 	}

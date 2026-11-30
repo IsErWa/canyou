@@ -30,7 +30,7 @@
     if(!loaded||saving||!valid(next)||next===confirmed)return;
     var trigger=document.activeElement;
     mode=next;saving=true;failed=false;note='保存中…';render();
-    request('/gate/theme',{did:window.CANYOU_DID||'',theme:next,name:window.canyouDeviceName?canyouDeviceName():''})
+    request('/gate/theme',{did:window.CANYOU_DID||'',theme:next,name:window.canyouDeviceType?canyouDeviceType():''})
       .then(function(data){if(data.theme!==next)throw new Error('服务器返回了不同的主题');confirmed=mode=next;cache();note='已保存，仅对本设备生效';})
       .catch(function(){mode=confirmed;failed=true;note='主题保存失败，已恢复原设置，请重新选择重试';})
       .finally(function(){

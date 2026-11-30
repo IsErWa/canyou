@@ -17,7 +17,16 @@ type AppConfig struct {
 	SelectedIP      string          `json:"selected_ip"`
 	PasswordHash    string          `json:"password_hash"` // 访问密码的 SHA-256 hex；空表示未设密码
 	Password        string          `json:"password"`      // 访问密码明文，仅供界面回显与复制；门禁校验仍走 PasswordHash
+	ZipMode         string          `json:"zip_mode"`      // 多文件打包模式：store=不压缩并预报总大小（默认），deflate=流式压缩；空/非法按 store 归一
 }
+
+// 多文件打包下载的两种模式。store 用 zip.Store 原样装入，条目字节数可精确预估，
+// 响应能带真实 Content-Length，浏览器显示百分比进度；deflate 保持旧行为，边压边发，
+// 压缩后大小无法预知只能 chunked。两者均不落盘。
+const (
+	ZipModeStore   = "store"
+	ZipModeDeflate = "deflate"
+)
 
 // appConfigFile 返回 %AppData%/Canyou 目录下指定文件的完整路径，目录不存在时创建
 func appConfigFile(name string) (string, error) {
@@ -54,6 +63,9 @@ func LoadAppConfig() AppConfig {
 	if config.Port == "" {
 		config.Port = DefaultPort
 	}
+	if config.ZipMode != ZipModeDeflate {
+		config.ZipMode = ZipModeStore // 空值与非法值统一归一为默认的 store（旧配置文件无此字段同样落到 store）
+	}
 	return config
 }
 
@@ -86,6 +98,7 @@ func HashAccessPassword(plain string) string {
 }
 
 // chatDatabasePath 与原有 Roaming 配置分开，聊天记录放在用户指定的 Local 目录。
+// 自 bbolt 版起文件为 chat.bbolt；旧版 chat.db（SQLite）不再读写，留待用户自行清理。
 func DatabasePath() (string, error) {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
@@ -95,5 +108,5 @@ func DatabasePath() (string, error) {
 		}
 		base = filepath.Join(home, "AppData", "Local")
 	}
-	return filepath.Join(base, "Programs", "Canyou", "chat.db"), nil
+	return filepath.Join(base, "Programs", "Canyou", "chat.bbolt"), nil
 }

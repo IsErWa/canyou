@@ -74,7 +74,7 @@ func TestBandwidthConfigurationCompatibility(t *testing.T) {
 		}
 	}
 	t.Setenv("APPDATA", t.TempDir())
-	cfg := AppConfig{Port: "9090", Bandwidth: BandwidthLimits{1, 2000000, 3000000, MaxBandwidthRate}}
+	cfg := AppConfig{Port: "9090", ZipMode: ZipModeStore, Bandwidth: BandwidthLimits{1, 2000000, 3000000, MaxBandwidthRate}}
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}

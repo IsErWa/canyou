@@ -70,6 +70,8 @@ func (m *Manager) Disable() {
 	if m.room != nil {
 		m.room.cancel()
 		<-m.room.done
+		// 释放聊天侧共享句柄；门禁设备操作与下次 Enable 会按需重开
+		m.room.store.Close()
 		m.room = nil
 	}
 }
@@ -141,12 +143,14 @@ func (m *Manager) ServeWebSocket(w http.ResponseWriter, r *http.Request) {
 }
 
 type chatInput struct {
-	Type      string `json:"type"`
-	Text      string `json:"text"`
-	Name      string `json:"name"`
-	Color     int    `json:"color"`
-	Limit     int    `json:"limit"`
-	RequestID string `json:"requestId"`
+	Type      string  `json:"type"`
+	Text      string  `json:"text"`
+	Name      string  `json:"name"`
+	Color     int     `json:"color"`
+	Limit     int     `json:"limit"`
+	RequestID string  `json:"requestId"`
+	IDs       []int64 `json:"ids"`
+	LastID    int64   `json:"lastId"`
 }
 
 type chatDevice struct {
@@ -158,21 +162,25 @@ type chatDevice struct {
 }
 
 type chatEvent struct {
-	Type      string            `json:"type"`
-	Action    string            `json:"action,omitempty"`
-	Time      string            `json:"time,omitempty"`
-	Devices   []chatDevice      `json:"devices,omitempty"`
-	ClientID  string            `json:"clientId,omitempty"`
-	No        int64             `json:"no,omitempty"`
-	Color     int               `json:"color"`
-	Name      string            `json:"name,omitempty"`
-	IP        string            `json:"ip,omitempty"`
-	Message   *storage.Message  `json:"message,omitempty"`
-	Messages  []storage.Message `json:"messages,omitempty"`
-	Limit     int               `json:"limit,omitempty"`
-	OldestID  int64             `json:"oldestId,omitempty"`
-	Error     string            `json:"error,omitempty"`
-	RequestID string            `json:"requestId,omitempty"`
+	Type         string            `json:"type"`
+	Action       string            `json:"action,omitempty"`
+	Time         string            `json:"time,omitempty"`
+	Devices      []chatDevice      `json:"devices,omitempty"`
+	ClientID     string            `json:"clientId,omitempty"`
+	No           int64             `json:"no,omitempty"`
+	Color        int               `json:"color"`
+	Name         string            `json:"name,omitempty"`
+	IP           string            `json:"ip,omitempty"`
+	Message      *storage.Message  `json:"message,omitempty"`
+	Messages     []storage.Message `json:"messages,omitempty"`
+	IDs          []int64           `json:"ids,omitempty"`
+	Limit        int               `json:"limit,omitempty"`
+	OldestID     int64             `json:"oldestId,omitempty"`
+	Unread       int               `json:"unread,omitempty"`
+	VisibleLimit int               `json:"visibleLimit,omitempty"`
+	LastRead     int64             `json:"lastRead,omitempty"`
+	Error        string            `json:"error,omitempty"`
+	RequestID    string            `json:"requestId,omitempty"`
 }
 
 type chatCommand struct {
@@ -233,13 +241,20 @@ func (r *chatRoom) run() {
 					command.join <- false
 					continue
 				}
-				history, limit, err := r.store.Snapshot()
+				history, state, err := r.store.SnapshotFor(c.id)
 				if err != nil {
 					log.Println("共享服务异常:", err)
 					command.join <- false
 					continue
 				}
-				c.history, c.initialLimit = history, limit
+				globalLimit, err := r.store.GlobalLimit()
+				if err != nil {
+					log.Println("共享服务异常:", err)
+					command.join <- false
+					continue
+				}
+				c.history, c.initialLimit = history, globalLimit
+				c.visibleLimit, c.lastRead, c.unread = state.VisibleLimit, state.LastRead, state.Unread
 				c.initialName = c.name
 				c.initialColor = c.colorIndex
 				r.clients[c] = true
@@ -355,6 +370,62 @@ func (r *chatRoom) handle(c *chatClient, input chatInput) {
 				log.Println("共享服务异常:", err)
 			}
 		}
+	case "hide":
+		// 本机隐藏：不校验归属，任何人的消息都可隐藏；仅影响发起设备，不广播、不动主表
+		if len(input.IDs) == 0 || len(input.IDs) > 200 {
+			failure("隐藏条数必须为 1–200 条")
+			return
+		}
+		hidden, err := r.store.HideMessages(c.id, input.IDs)
+		if err != nil {
+			log.Println("共享服务异常:", err)
+			failure("消息隐藏失败，请检查主程序数据库后重试")
+			return
+		}
+		if len(hidden) == 0 {
+			failure("没有找到可隐藏的消息")
+			return
+		}
+		r.send(c, chatEvent{Type: "hidden", IDs: hidden, ClientID: c.id, RequestID: input.RequestID})
+	case "delete":
+		// 删除本机消息：仅允许删除自己发出的 id，主表真删并向所有设备广播
+		if len(input.IDs) == 0 || len(input.IDs) > 200 {
+			failure("删除条数必须为 1–200 条")
+			return
+		}
+		deleted, err := r.store.DeleteOwnMessages(c.id, input.IDs)
+		if err != nil {
+			log.Println("共享服务异常:", err)
+			failure("消息删除失败，请检查主程序数据库后重试")
+			return
+		}
+		if len(deleted) == 0 {
+			failure("没有找到可删除的消息")
+			return
+		}
+		r.broadcast(chatEvent{Type: "deleted", IDs: deleted, ClientID: c.id, RequestID: input.RequestID})
+	case "read":
+		// 上报本机已读水位线，仅持久化到该设备状态，不广播
+		if err := r.store.SetLastRead(c.id, input.LastID); err != nil {
+			log.Println("共享服务异常:", err)
+			failure("已读状态保存失败")
+			return
+		}
+		c.lastRead = input.LastID
+		c.unread = 0
+	case "visible":
+		// 设置本机可见条数，仅回执发起设备，不影响主表与他人
+		if input.Limit < 1 || input.Limit > storage.MaxChatLimit {
+			failure("可见条数必须为 1–10000 的整数")
+			return
+		}
+		if err := r.store.SetVisibleLimit(c.id, input.Limit); err != nil {
+			log.Println("共享服务异常:", err)
+			failure("可见条数保存失败，请检查主程序数据库后重试")
+			return
+		}
+		c.visibleLimit = input.Limit
+		r.send(c, chatEvent{Type: "visible", VisibleLimit: input.Limit, RequestID: input.RequestID})
 	case "retention":
 		if input.Limit < 1 || input.Limit > storage.MaxChatLimit {
 			failure("保留条数必须为 1–10000 的整数")
@@ -383,6 +454,9 @@ type chatClient struct {
 	initialDevices []chatDevice
 	history        []storage.Message
 	initialLimit   int
+	visibleLimit   int
+	lastRead       int64
+	unread         int
 	send           chan chatEvent
 	done           chan struct{}
 	stopOnce       sync.Once
@@ -431,7 +505,7 @@ func (c *chatClient) write(event chatEvent) error {
 func (c *chatClient) writePump() {
 	defer c.room.pumps.Done()
 	defer c.stop(websocket.CloseNormalClosure, "连接已断开")
-	if c.write(chatEvent{Type: "welcome", ClientID: c.id, No: c.deviceNo, Color: c.initialColor, Name: c.initialName, IP: c.ip, Limit: c.initialLimit, Devices: c.initialDevices}) != nil {
+	if c.write(chatEvent{Type: "welcome", ClientID: c.id, No: c.deviceNo, Color: c.initialColor, Name: c.initialName, IP: c.ip, Limit: c.initialLimit, VisibleLimit: c.visibleLimit, LastRead: c.lastRead, Unread: c.unread, Devices: c.initialDevices}) != nil {
 		return
 	}
 	c.initialDevices = nil

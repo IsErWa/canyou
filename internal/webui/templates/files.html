@@ -16,7 +16,8 @@
     <div class="tb-titles"><div class="title">Canyou 共享</div><div class="sub">在同一网络，轻松分享 · {{.Version}}</div></div>
     <div class="tb-actions">
       {{if .CanUpload}}<button class="tbtn upload-toggle" type="button" id="uploadToggle" aria-haspopup="dialog" title="上传文件"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span class="action-label" id="uploadLabel">上传文件</span></button>{{end}}
-      {{if .CanChat}}<button class="tbtn section-entry" type="button" id="chatToggle" aria-controls="chatPanel" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>消息<span class="badge" data-unread hidden></span></button>
+      {{if .CanChat}}<button class="tbtn section-entry" type="button" id="chatToggle" aria-controls="chatPanel" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="action-label">消息</span><span class="badge" data-unread hidden></span></button>
+      <button class="tbtn section-entry" type="button" id="chatDownloadsToggle" aria-controls="downloadsPanel" aria-expanded="false" title="下载记录"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="action-label">下载记录</span><span class="badge" id="chatDownloadsBadge" hidden></span></button>
       <button class="tbtn section-entry" id="chatDevicesToggle" type="button" aria-controls="devicesPanel" aria-expanded="false" title="在线设备(0)" disabled><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="action-label" id="chatDevicesLabel">在线设备(0)</span></button>
       <button class="tbtn section-entry" id="chatSettingsToggle" type="button" aria-controls="settingsPanel" aria-expanded="false" title="设置"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span class="action-label">设置</span></button>{{end}}
     </div>
@@ -65,6 +66,7 @@
 <script>{{script "theme.js"}}</script>
 <script>{{script "workspace.js"}}</script>
 <script>{{script "files.js"}}</script>
+<script>{{script "downloads.js"}}</script>
 
 <script>{{script "upload-dialog.js"}}</script>
 

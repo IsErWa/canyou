@@ -2,7 +2,6 @@ package integration
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -125,7 +124,7 @@ func connectChat(t *testing.T, endpoint, name string) (*websocket.Conn, chatEven
 
 const gateTestDid = "ababababababababababababab"
 
-// newGateTestServer 拉起带独立门禁与聊天服务的完整共享监听器，门禁名单所在的 chat.db 固定在 LOCALAPPDATA 临时目录
+// newGateTestServer 拉起带独立门禁与聊天服务的完整共享监听器，聊天与门禁名单同库（chat.bbolt，固定在 LOCALAPPDATA 临时目录）
 func newGateTestServer(t *testing.T) (*gate.Gate, *httptest.Server) {
 	t.Helper()
 	t.Setenv("LOCALAPPDATA", t.TempDir())
@@ -133,13 +132,20 @@ func newGateTestServer(t *testing.T) (*gate.Gate, *httptest.Server) {
 	if err := os.WriteFile(filepath.Join(root, "sample.txt"), []byte("共享文件"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manager := chat.NewManager(filepath.Join(t.TempDir(), "chat.db"))
+	dbPath, err := config.DatabasePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager := chat.NewManager(dbPath) // 与门禁同库，与生产一致
 	if err := manager.Enable(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(manager.Disable)
+	t.Cleanup(func() {
+		manager.Disable()
+		storage.CloseAll() // 释放门禁侧共享 bbolt 句柄，保证临时目录可清理
+	})
 	gate := gate.New("dev")
-	server := httptest.NewServer(gate.Wrap(server.NewHandler(root, uploads, manager, "dev", nil)))
+	server := httptest.NewServer(gate.Wrap(server.NewHandler(root, uploads, manager, "dev", nil, nil)))
 	t.Cleanup(server.Close)
 	return gate, server
 }
@@ -163,30 +169,11 @@ func postGateJSON(t *testing.T, server *httptest.Server, path string, payload ma
 }
 
 // gateNameStoredInDB 查询允许名单里登记的设备名
-// 测试以独立 SQLite 连接检查状态和注入故障，不暴露存储包的数据库句柄。
-func gateWithDB(fn func(*sql.DB) error) error {
-	if _, err := storage.LoadAllowedDeviceIDs(); err != nil {
-		return err
-	}
-	filename, err := config.DatabasePath()
-	if err != nil {
-		return err
-	}
-	db, err := sql.Open("sqlite", filename)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	return fn(db)
-}
-
+// 测试经存储包公开 API 检查状态，不直达 bbolt 句柄。
 func gateNameStoredInDB(t *testing.T, did string) string {
 	t.Helper()
-	var name string
-	if err := gateWithDB(func(db *sql.DB) error {
-		return db.QueryRow(`SELECT name FROM allowed_devices WHERE did=?`, did).Scan(&name)
-	}); err != nil {
+	_, name, _, err := storage.DeviceInfo(did)
+	if err != nil {
 		t.Fatalf("查询设备名失败: %v", err)
 	}
 	return name
@@ -199,7 +186,7 @@ func TestGateRenameSyncsAllowedDevices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := gateWithDB(func(db *sql.DB) error { return nil }); err != nil { // 预建 allowed_devices，与生产启动顺序一致
+	if _, err := storage.LoadAllowedDeviceIDs(); err != nil { // 预建设名单库，与生产启动顺序一致
 		t.Fatal(err)
 	}
 	manager := chat.NewManager(dbPath) // 与门禁同库
@@ -209,7 +196,7 @@ func TestGateRenameSyncsAllowedDevices(t *testing.T) {
 	defer manager.Disable()
 	gate := gate.New("dev")
 	gate.SetPasswordHash(config.HashAccessPassword("1234"))
-	server := httptest.NewServer(gate.Wrap(server.NewHandler(t.TempDir(), t.TempDir(), manager, "dev", nil)))
+	server := httptest.NewServer(gate.Wrap(server.NewHandler(t.TempDir(), t.TempDir(), manager, "dev", nil, nil)))
 	defer server.Close()
 
 	if code, _ := postGateJSON(t, server, "/gate/unlock", map[string]string{"did": gateTestDid, "password": "1234", "name": "手机"}); code != 200 {
@@ -251,11 +238,22 @@ func TestGateRenameSyncsAllowedDevices(t *testing.T) {
 	if got := gateNameStoredInDB(t, gateTestDid); got != "新名字" {
 		t.Fatalf("改名应回写 allowed_devices: %q", got)
 	}
+	// 历史消息里的设备名不应被改名回写：按正文定位该条消息核对。
+	// 与 manager 共享同一单例句柄，这里只读不关，统一由 manager.Disable 释放。
 	var msgName string
-	if err := gateWithDB(func(db *sql.DB) error {
-		return db.QueryRow(`SELECT name FROM messages WHERE body='hello'`).Scan(&msgName)
-	}); err != nil {
+	store, err := storage.Open(dbPath)
+	if err != nil {
 		t.Fatal(err)
+	}
+	history, _, err := store.SnapshotFor(gateTestDid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range history {
+		if m.Text == "hello" {
+			msgName = m.Name
+			break
+		}
 	}
 	if msgName != "手机-1" {
 		t.Fatalf("历史消息设备名不应被改写: %q", msgName)

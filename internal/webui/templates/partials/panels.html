@@ -6,6 +6,7 @@
   <div class="panel-page chat-chat" id="chatPageChat">
     <div class="chat-log" id="chatLog" role="log" aria-label="聊天记录" aria-live="polite"><div class="chat-empty">连接后加载已保留的公共聊天记录</div></div>
     <form class="chat-compose" id="chatForm"><textarea id="chatText" rows="2" placeholder="分享想法，或打个招呼…" aria-label="消息内容" disabled></textarea><div class="chat-compose-actions"><span class="chat-compose-hint" id="chatInputHint">Enter 发送 · Shift+Enter 换行</span><button class="btn" id="chatSend" type="submit" disabled>发送</button></div></form>
+    <div class="chat-selectbar" id="chatSelectBar" hidden role="toolbar" aria-label="消息多选"><span id="chatSelectCount">已选 0 条</span><button class="chat-select-btn" id="chatSelectAll" type="button">全选</button><button class="chat-select-btn" id="chatSelectCancel" type="button">取消</button><button class="chat-select-btn danger" id="chatSelectDelete" type="button" disabled>删除</button></div>
     <div class="chat-offline" id="chatOffline" hidden>
       <div class="chat-offline-icon"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></div>
       <div class="chat-offline-title">未连接聊天室</div>
@@ -14,6 +15,39 @@
     </div>
   </div>
 </section>
+<section class="card tool-panel" id="downloadsPanel" hidden aria-labelledby="downloadsTitle">
+  <div class="chat-head"><h2 id="downloadsTitle">下载记录</h2><button class="up-close panel-close" id="downloadsClose" data-panel-close="downloads" type="button" aria-label="关闭下载记录，返回文件"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="chat-toolbar"><span class="chat-status" id="downloadsStatus" role="status">正在加载下载记录…</span></div>
+  <div class="panel-page" id="chatPageDownloads">
+    <div class="chat-subcard">
+      <div class="chat-card-head"><span class="chat-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span><div><div class="chat-card-title">下载与预览</div><div class="chat-card-sub">记录本设备在本机的下载、打包与预览</div></div><span class="chat-count" id="downloadsActive">0</span></div>
+      <div class="download-summary" id="downloadSummary">当前 0 项传输中 · 共 0 条记录</div>
+      <div class="download-filters" id="downloadFilters" role="group" aria-label="按类型筛选">
+        <button class="download-filter active" type="button" data-filter="all">全部</button>
+        <button class="download-filter" type="button" data-filter="file">文件</button>
+        <button class="download-filter" type="button" data-filter="zip">打包</button>
+        <button class="download-filter" type="button" data-filter="preview">预览</button>
+        <button class="download-filter download-select-toggle" type="button" id="downloadSelectToggle" aria-pressed="false">选择</button>
+      </div>
+      <div class="download-selectbar" id="downloadSelectBar" hidden role="toolbar" aria-label="下载记录多选">
+        <span id="downloadSelectCount">已选 0 条</span>
+        <button class="tbtn" id="downloadSelectCancel" type="button">取消</button>
+        <button class="tbtn danger" id="downloadSelectDelete" type="button" disabled>删除</button>
+      </div>
+      <ul class="download-list" id="downloadList" aria-label="下载记录列表"></ul>
+      <p class="chat-note" id="downloadsNote" hidden>尚无下载记录</p>
+    </div>
+    <div class="chat-subcard">
+      <div class="chat-card-head"><span class="chat-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></span><div><div class="chat-card-title">保留设置</div><div class="chat-card-sub">超出条数自动删除最旧记录，0 为不自动删除</div></div></div>
+      <div class="chat-row"><label for="downloadLimit">保留条数</label><input id="downloadLimit" type="number" min="0" max="100000" step="1" value="0"><button class="tbtn" id="downloadSaveLimit" type="button">保存</button><button class="tbtn danger" id="downloadClear" type="button">清空记录</button></div>
+      <p class="chat-note">记录保存在主程序电脑上，仅本机设备可见。</p>
+    </div>
+  </div>
+</section>
+<dialog id="downloadDetailDialog" class="upload-dialog download-detail" aria-labelledby="downloadDetailTitle">
+  <div class="chat-head"><h2 id="downloadDetailTitle">文件明细</h2><button class="up-close panel-close" id="downloadDetailClose" type="button" aria-label="关闭文件明细"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="download-detail-body"><table class="download-detail-table"><thead><tr><th>文件名</th><th>时间</th><th>大小</th></tr></thead><tbody id="downloadDetailList"></tbody></table></div>
+</dialog>
 <section class="card tool-panel" id="devicesPanel" hidden aria-labelledby="devicesTitle">
   <div class="chat-head"><h2 id="devicesTitle">在线设备</h2><button class="up-close panel-close" id="devicesClose" data-panel-close="devices" type="button" aria-label="关闭在线设备，返回文件"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="chat-toolbar"><span class="chat-status" id="devicesStatus" role="status">正在连接设备服务…</span></div>
@@ -53,9 +87,10 @@
       <div class="chat-row"><p class="chat-note">选中色块后点击保存，其他设备同步更新</p><button class="tbtn" id="chatSaveColor" type="button" disabled>保存颜色</button></div>
     </div>
     <div class="chat-subcard">
-      <div class="chat-card-head"><span class="chat-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span><div><div class="chat-card-title">聊天记录</div><div class="chat-card-sub">所有已连接设备可修改全局保留上限</div></div></div>
-      <div class="chat-row"><label for="chatLimit">保留条数</label><input id="chatLimit" type="number" min="1" max="10000" step="1" value="200" disabled><button class="tbtn" id="chatSaveLimit" type="button" disabled>保存</button></div>
-      <p class="chat-note">超出上限会删除最旧记录，且无法恢复；记录保存在主程序电脑上。</p>
+      <div class="chat-card-head"><span class="chat-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span><div><div class="chat-card-title">聊天记录</div><div class="chat-card-sub">全局主表保留所有设备共享的历史，超出即淘汰最旧</div></div></div>
+      <div class="chat-row"><label for="chatLimit">全局保留条数</label><input id="chatLimit" type="number" min="1" max="10000" step="1" value="1000" disabled><button class="tbtn" id="chatSaveLimit" type="button" disabled>保存</button></div>
+      <div class="chat-row"><label for="chatVisibleLimit">本机可见条数</label><input id="chatVisibleLimit" type="number" min="1" max="10000" step="1" value="200" disabled><button class="tbtn" id="chatVisibleSaveLimit" type="button" disabled>保存</button></div>
+      <p class="chat-note">本机可见条数仅影响本设备的历史显示与未读统计；全局上限下调会删除所有设备共享的超额旧记录，且无法恢复。</p>
     </div>
   </div>
 </section>

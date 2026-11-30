@@ -22,14 +22,14 @@
                            "Comments":  "Canyou",
                            "CompanyName":  "ErWa",
                            "FileDescription":  "Canyou",
-                           "FileVersion":  "2.0.0.0",
+                           "FileVersion":  "2.0.0-go-pc",
                            "InternalName":  "Canyou.exe",
                            "LegalCopyright":  "Copyright © 2026 ErWa",
                            "LegalTrademarks":  "",
                            "OriginalFilename":  "Canyou.exe",
                            "PrivateBuild":  "",
                            "ProductName":  "Canyou",
-                           "ProductVersion":  "2.0.0.0",
+                           "ProductVersion":  "2.0.0-go-pc",
                            "SpecialBuild":  ""
                        },
     "VarFileInfo":  {

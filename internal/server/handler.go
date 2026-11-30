@@ -10,8 +10,9 @@ import (
 )
 
 // NewHandler 组装共享站点路由，不依赖原生桌面控件。
-func NewHandler(viewDir, uploadDir string, manager *chat.Manager, version string, limits *bandwidth.Manager) http.Handler {
-	files := share.NewHandler(viewDir, uploadDir, manager.Enabled, version, limits)
+// zipStore 决定多文件打包模式（见 share.NewHandler），nil 视为默认的 store。
+func NewHandler(viewDir, uploadDir string, manager *chat.Manager, version string, limits *bandwidth.Manager, zipStore func() bool) http.Handler {
+	files := share.NewHandler(viewDir, uploadDir, manager.Enabled, version, limits, zipStore)
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/ws/chat":

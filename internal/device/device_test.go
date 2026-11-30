@@ -20,7 +20,8 @@ func TestValidChatDeviceID(t *testing.T) {
 	}
 }
 
-// TestWithIPTail IP 尾号拼接：IPv4 取末段 1–3 位，非 IPv4 或非法尾段保持原名
+// TestWithIPTail IP 尾号拼接：IPv4 取末段 1–3 位，非 IPv4 或非法尾段保持原名；
+// 历史登记残留的尾缀先剥离再拼当前段，避免"电脑-76-76-76"式堆叠
 func TestWithIPTail(t *testing.T) {
 	cases := []struct{ name, remote, want string }{
 		{"Windows 电脑", "10.173.25.70:52134", "Windows 电脑-70"},
@@ -29,6 +30,11 @@ func TestWithIPTail(t *testing.T) {
 		{"Mac", "[::1]:1234", "Mac"},
 		{"Mac", "hostname.local:80", "Mac"},
 		{"Mac", "1.2.3.4567:80", "Mac"},
+		{"Windows 电脑-76-76-76", "10.173.24.76:1", "Windows 电脑-76"},
+		{"Windows 电脑-74", "10.173.24.76:1", "Windows 电脑-76"},
+		{"iOS 设备-108", "192.168.1.7:2", "iOS 设备-7"},
+		{"电脑-", "10.0.0.5:1", "电脑-5"},
+		{"-76", "10.0.0.5:1", "设备-5"},
 	}
 	for _, c := range cases {
 		if got := WithIPTail(c.name, c.remote); got != c.want {

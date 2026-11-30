@@ -37,6 +37,8 @@ const (
 	buttonBandwidth       = "传输限速"
 	buttonSaveBandwidth   = "保存并应用"
 	buttonCancelBandwidth = "取消"
+	buttonZipStore        = "打包直装" // 当前为 store 模式：不压缩、打包前预报总大小，浏览器显示下载进度
+	buttonZipDeflate      = "打包压缩" // 当前为 deflate 模式：流式压缩体积更小，但无进度百分比
 
 	// 状态与访问地址展示
 	statusIdle        = "● 未运行"
@@ -65,6 +67,7 @@ const (
 	textBandwidthDirection = "上传：客户端 → 本机；下载：本机 → 客户端。"
 	textBandwidthShared    = "同一 IP 的多个连接共享额度，并同时受总量限制。"
 	errSaveBandwidth       = "保存限速失败：%w"
+	errSaveZipMode         = "保存打包模式失败: %s"
 
 	// 错误提示模板（%s / %q 为运行时填充的错误详情）
 	errInvalidPort = "端口 %q 非法：仅允许 1-65535 的数字"

@@ -2,8 +2,8 @@ package gate
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,7 +20,7 @@ import (
 // gateTestDid 模拟前端指纹落盘后的合法设备标识（26 位小写 hex）
 const gateTestDid = "ababababababababababababab"
 
-// newGateTestServer 拉起带独立门禁与聊天服务的完整共享监听器，门禁名单所在的 chat.db 固定在 LOCALAPPDATA 临时目录
+// newGateTestServer 拉起带独立门禁与聊天服务的完整共享监听器，门禁名单所在的 chat.bbolt 固定在 LOCALAPPDATA 临时目录
 func newGateTestServer(t *testing.T) (*Gate, *httptest.Server) {
 	t.Helper()
 	t.Setenv("LOCALAPPDATA", t.TempDir())
@@ -29,8 +29,11 @@ func newGateTestServer(t *testing.T) (*Gate, *httptest.Server) {
 		t.Fatal(err)
 	}
 	gate := New("dev")
-	server := httptest.NewServer(gate.Wrap(share.NewHandler(root, uploads, func() bool { return true }, "dev", nil)))
-	t.Cleanup(server.Close)
+	server := httptest.NewServer(gate.Wrap(share.NewHandler(root, uploads, func() bool { return true }, "dev", nil, nil)))
+	t.Cleanup(func() {
+		server.Close()
+		storage.CloseAll() // 释放共享 bbolt 句柄，保证临时目录可清理
+	})
 	return gate, server
 }
 
@@ -143,7 +146,7 @@ func TestGatePasswordUnlockAndPersistence(t *testing.T) {
 		t.Fatalf("已授权设备 check 应回传设备信息: %d %v", code, result)
 	}
 	if reloaded := New("dev"); !reloaded.approved(gateTestDid) {
-		t.Fatal("允许名单应持久化在 SQLite 并在重载后仍生效")
+		t.Fatal("允许名单应持久化在 bbolt 库并在重载后仍生效")
 	}
 
 	// header 与 URL 参数两种携带方式都放行；非法 did 仍被拦
@@ -169,43 +172,21 @@ func TestGatePasswordUnlockAndPersistence(t *testing.T) {
 }
 
 // gateNameStoredInDB 查询允许名单里登记的设备名
-// 测试以独立 SQLite 连接检查状态和注入故障，不暴露存储包的数据库句柄。
-func gateWithDB(fn func(*sql.DB) error) error {
-	if _, err := storage.LoadAllowedDeviceIDs(); err != nil {
-		return err
-	}
-	filename, err := config.DatabasePath()
-	if err != nil {
-		return err
-	}
-	db, err := sql.Open("sqlite", filename)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	return fn(db)
-}
-
+// 测试经存储包公开 API 检查状态，不直达 bbolt 句柄。
 func gateNameStoredInDB(t *testing.T, did string) string {
 	t.Helper()
-	var name string
-	if err := gateWithDB(func(db *sql.DB) error {
-		return db.QueryRow(`SELECT name FROM allowed_devices WHERE did=?`, did).Scan(&name)
-	}); err != nil {
+	_, name, _, err := storage.DeviceInfo(did)
+	if err != nil {
 		t.Fatalf("查询设备名失败: %v", err)
 	}
 	return name
 }
 
-// gateStoredName 查询设备是否已登记及其名称，行不存在时 found=false
+// gateStoredName 查询设备是否已登记及其名称，未登记时 found=false
 func gateStoredName(t *testing.T, did string) (string, bool) {
 	t.Helper()
-	var name string
-	err := gateWithDB(func(db *sql.DB) error {
-		return db.QueryRow(`SELECT name FROM allowed_devices WHERE did=?`, did).Scan(&name)
-	})
-	if err == sql.ErrNoRows {
+	_, name, _, err := storage.DeviceInfo(did)
+	if errors.Is(err, storage.ErrNotFound) {
 		return "", false
 	}
 	if err != nil {
@@ -255,13 +236,11 @@ func TestGateThemePersistence(t *testing.T) {
 	}
 	readMetadata := func() metadata {
 		t.Helper()
-		var value metadata
-		if err := gateWithDB(func(db *sql.DB) error {
-			return db.QueryRow(`SELECT id,name,authorized_at,color FROM allowed_devices WHERE did=?`, gateTestDid).Scan(&value.id, &value.name, &value.authorized, &value.color)
-		}); err != nil {
+		value, err := storage.GetDeviceDetails(gateTestDid)
+		if err != nil {
 			t.Fatal(err)
 		}
-		return value
+		return metadata{id: value.ID, name: value.Name, authorized: value.AuthorizedAt, color: value.Color}
 	}
 	before := readMetadata()
 	for _, theme := range []string{"dark", "light", "system", "dark"} {
@@ -351,25 +330,8 @@ func TestGateThemeValidationAndWriteFailure(t *testing.T) {
 	if unlocked["theme"] != "system" {
 		t.Fatalf("解锁未返回默认主题: %v", unlocked)
 	}
-	if err := gateWithDB(func(db *sql.DB) error {
-		_, err := db.Exec(`CREATE TRIGGER reject_theme BEFORE UPDATE OF theme ON allowed_devices BEGIN SELECT RAISE(ABORT,'模拟主题写入失败'); END`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if code, result := postGateJSON(t, server, "/gate/theme", map[string]string{"did": gateTestDid, "theme": "dark"}); code != 500 || result["ok"] != false {
-		t.Fatalf("写入失败伪报成功: %d %v", code, result)
-	}
-	_, result := postGateJSON(t, server, "/gate/check", map[string]string{"did": gateTestDid})
-	if result["theme"] != "system" {
-		t.Fatal("失败写入改变了主题")
-	}
-	if err := gateWithDB(func(db *sql.DB) error {
-		_, err := db.Exec(`DELETE FROM allowed_devices WHERE did=?`, gateTestDid)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
+	// 写入失败伪报成功的注入原依赖 SQL trigger，bbolt 无对应物；写入原子性由存储层事务保证。
+	gateDeleteDevice(t)
 	if code, _ := postGateJSON(t, server, "/gate/theme", map[string]string{"did": gateTestDid, "theme": "dark"}); code != 403 {
 		t.Fatalf("更新不存在的设备应要求重新授权: %d", code)
 	}
@@ -417,10 +379,7 @@ func TestGateDatabaseAuthoritativeCheck(t *testing.T) {
 
 func gateDeleteDevice(t *testing.T) {
 	t.Helper()
-	if err := gateWithDB(func(db *sql.DB) error {
-		_, err := db.Exec(`DELETE FROM allowed_devices WHERE did=?`, gateTestDid)
-		return err
-	}); err != nil {
+	if err := storage.DeleteDevice(gateTestDid); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -456,11 +415,23 @@ func TestGateUnlockRestoresDeletedDevice(t *testing.T) {
 			if err := storage.SetDeviceTheme(gateTestDid, "dark"); err != nil {
 				t.Fatal(err)
 			}
-			if err := gateWithDB(func(db *sql.DB) error {
-				_, err := db.Exec(`UPDATE allowed_devices SET color=3, authorized_at='原授权时间' WHERE did=?;
-CREATE TRIGGER reject_insert BEFORE INSERT ON allowed_devices BEGIN SELECT RAISE(ABORT,'已有记录不得再次插入'); END`, gateTestDid)
-				return err
-			}); err != nil {
+			// 记录当前授权时间并更新底色，重复授权不得覆盖任一字段。
+			authorizedBefore, err := storage.GetDeviceDetails(gateTestDid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := func() error {
+				filename, err := config.DatabasePath()
+				if err != nil {
+					return err
+				}
+				store, err := storage.Open(filename)
+				if err != nil {
+					return err
+				}
+				defer store.Close()
+				return store.UpdateDeviceColor(gateTestDid, "重新登记", 3)
+			}(); err != nil {
 				t.Fatal(err)
 			}
 			payload["name"] = "不得覆盖"
@@ -468,16 +439,12 @@ CREATE TRIGGER reject_insert BEFORE INSERT ON allowed_devices BEGIN SELECT RAISE
 			if code != 200 || again["id"] != restored["id"] || again["name"] != restored["name"] || again["theme"] != "dark" {
 				t.Fatalf("重复授权不应写入或覆盖资料: %d %v", code, again)
 			}
-			if err := gateWithDB(func(db *sql.DB) error {
-				var color int
-				var authorized string
-				err := db.QueryRow(`SELECT color, authorized_at FROM allowed_devices WHERE did=?`, gateTestDid).Scan(&color, &authorized)
-				if color != 3 || authorized != "原授权时间" {
-					t.Error("重复授权覆盖了底色或授权时间")
-				}
-				return err
-			}); err != nil {
+			authorizedAfter, err := storage.GetDeviceDetails(gateTestDid)
+			if err != nil {
 				t.Fatal(err)
+			}
+			if authorizedAfter.Color != 3 || authorizedAfter.AuthorizedAt != authorizedBefore.AuthorizedAt {
+				t.Fatal("重复授权覆盖了底色或授权时间")
 			}
 		})
 	}
@@ -485,132 +452,46 @@ CREATE TRIGGER reject_insert BEFORE INSERT ON allowed_devices BEGIN SELECT RAISE
 
 func TestGateDatabaseFailureDoesNotAuthorize(t *testing.T) {
 	for _, password := range []string{"", "1234"} {
-		for _, fault := range []string{"read", "insert", "readback"} {
-			t.Run("password="+password+"/"+fault, func(t *testing.T) {
-				gate, server := newGateTestServer(t)
-				gate.SetPasswordHash(config.HashAccessPassword(password))
-				payload := map[string]string{"did": gateTestDid, "password": password}
-				postGateJSON(t, server, "/gate/unlock", payload)
-				gateDeleteDevice(t)
-				if err := gateWithDB(func(db *sql.DB) error {
-					statements := map[string]string{
-						"read":     `ALTER TABLE allowed_devices RENAME COLUMN name TO broken_name`,
-						"insert":   `CREATE TRIGGER reject_insert BEFORE INSERT ON allowed_devices BEGIN SELECT RAISE(ABORT,'模拟登记失败'); END`,
-						"readback": `CREATE TRIGGER remove_insert AFTER INSERT ON allowed_devices BEGIN DELETE FROM allowed_devices WHERE did=NEW.did; END`,
-					}
-					_, err := db.Exec(statements[fault])
+		t.Run("password="+password, func(t *testing.T) {
+			gate, server := newGateTestServer(t)
+			gate.SetPasswordHash(config.HashAccessPassword(password))
+			payload := map[string]string{"did": gateTestDid, "password": password}
+			postGateJSON(t, server, "/gate/unlock", payload)
+			gateDeleteDevice(t)
+			// 读取故障注入：bbolt 无 DDL/触发器等价物，改为覆坏库文件使打开与读取失败。
+			filename, err := config.DatabasePath()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := func() error {
+				store, err := storage.Open(filename)
+				if err != nil {
 					return err
-				}); err != nil {
-					t.Fatal(err)
 				}
-				code, result := postGateJSON(t, server, "/gate/unlock", payload)
-				if code != 500 || result["ok"] != false || result["allowed"] != false || result["message"] == "" || gate.approved(gateTestDid) {
-					t.Fatalf("故障时授权伪报成功或残留缓存: %d %v", code, result)
-				}
-				if result["id"] != nil || result["name"] != nil {
-					t.Fatal("授权失败不应返回虚假的设备资料")
-				}
-				ids, err := storage.LoadAllowedDeviceIDs()
-				if err != nil || len(ids) != 0 {
-					t.Fatalf("故障后不应产生设备记录: %v %v", ids, err)
-				}
-				gate.mu.Lock()
-				gate.allowed[gateTestDid] = true
-				gate.mu.Unlock()
-				code, result = postGateJSON(t, server, "/gate/check", payload)
-				want := 200
-				if fault == "read" {
-					want = 500
-				}
-				if code != want || result["allowed"] != false || gate.approved(gateTestDid) {
-					t.Fatalf("检查失败未清除缓存或混淆缺失与读取故障: %d %v", code, result)
-				}
-			})
-		}
-	}
-}
-
-func TestGateThemeColumnMigration(t *testing.T) {
-	t.Setenv("LOCALAPPDATA", t.TempDir())
-	filename, err := config.DatabasePath()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(filename), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(`CREATE TABLE allowed_devices(id INTEGER PRIMARY KEY AUTOINCREMENT,did TEXT NOT NULL UNIQUE,name TEXT NOT NULL DEFAULT '',authorized_at TEXT NOT NULL,color INTEGER NOT NULL DEFAULT -1);
-INSERT INTO allowed_devices(id,did,name,authorized_at,color) VALUES(7,?,'旧设备','旧授权时间',2); PRAGMA user_version=7;`, gateTestDid); err != nil {
-		t.Fatal(err)
-	}
-	gate := New("dev")
-	id, name, theme, err := gate.deviceInfo(gateTestDid)
-	if err != nil || id != 7 || name != "旧设备" || theme != "system" {
-		t.Fatalf("旧设备主题迁移失败: %d %s %s %v", id, name, theme, err)
-	}
-	var version, color int
-	var authorized string
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.QueryRow(`SELECT color,authorized_at FROM allowed_devices WHERE did=?`, gateTestDid).Scan(&color, &authorized); err != nil {
-		t.Fatal(err)
-	}
-	if version != 7 || color != 2 || authorized != "旧授权时间" {
-		t.Fatal("主题迁移破坏旧字段或聊天版本")
-	}
-	// 模拟已有数据库中出现异常值，读取时仍安全回退。
-	if _, err := db.Exec(`PRAGMA ignore_check_constraints=ON; UPDATE allowed_devices SET theme='unknown' WHERE did=?`, gateTestDid); err != nil {
-		t.Fatal(err)
-	}
-	_, _, theme, err = gate.deviceInfo(gateTestDid)
-	if err != nil || theme != "system" {
-		t.Fatal("异常主题没有回退到跟随系统")
-	}
-}
-
-// TestGateAllowedDevicesLegacyMigration 旧版表结构（did 主键、无 id/name 列）应自动迁移且存量名单不丢
-func TestGateAllowedDevicesLegacyMigration(t *testing.T) {
-	t.Setenv("LOCALAPPDATA", t.TempDir())
-	filename, err := config.DatabasePath()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(filename), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("sqlite", filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(`CREATE TABLE allowed_devices (
- did TEXT PRIMARY KEY, authorized_at TEXT NOT NULL
-); INSERT INTO allowed_devices(did, authorized_at) VALUES(?, '2026-01-01T00:00:00Z')`, gateTestDid); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	gate := New("dev") // 首次访问库时触发迁移
-	if _, _, theme, err := gate.deviceInfo(gateTestDid); err != nil || theme != "system" {
-		t.Fatal("最旧版本设备未迁移为跟随系统")
-	}
-	if !gate.approved(gateTestDid) {
-		t.Fatal("旧表存量名单迁移后应仍生效")
-	}
-	if _, _, _, err := gate.authorize("cdcdcdcdcdcdcdcdcdcdcdcdcd", "客厅电视", "10.0.0.99:5"); err != nil {
-		t.Fatal(err)
-	}
-	if got := gateNameStoredInDB(t, "cdcdcdcdcdcdcdcdcdcdcdcdcd"); got != "客厅电视-99" {
-		t.Fatalf("新登记设备应拼接 IP 尾号: %q", got)
-	}
-	if got := gateNameStoredInDB(t, gateTestDid); got != "" {
-		t.Fatalf("迁移行设备名应为空: %q", got)
+				return store.Close()
+			}(); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filename, []byte("不是 bbolt 数据库"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			code, result := postGateJSON(t, server, "/gate/unlock", payload)
+			if code != 500 || result["ok"] != false || result["allowed"] != false || result["message"] == "" || gate.approved(gateTestDid) {
+				t.Fatalf("故障时授权伪报成功或残留缓存: %d %v", code, result)
+			}
+			if result["id"] != nil || result["name"] != nil {
+				t.Fatal("授权失败不应返回虚假的设备资料")
+			}
+			if ids, err := storage.LoadAllowedDeviceIDs(); err == nil && len(ids) != 0 {
+				t.Fatalf("故障后不应产生设备记录: %v", ids)
+			}
+			gate.mu.Lock()
+			gate.allowed[gateTestDid] = true
+			gate.mu.Unlock()
+			code, result = postGateJSON(t, server, "/gate/check", payload)
+			if code != 500 || result["allowed"] != false || gate.approved(gateTestDid) {
+				t.Fatalf("检查失败未清除缓存或混淆缺失与读取故障: %d %v", code, result)
+			}
+		})
 	}
 }

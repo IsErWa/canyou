@@ -34,6 +34,7 @@ type controller struct {
 	copyButton      *winc.PushButton
 	openButton      *winc.PushButton
 	bandwidthButton *winc.PushButton
+	zipModeButton   *winc.PushButton
 	gatePassEdit    *winc.Edit
 	gateHint        *winc.Label
 	statusLabel     *statusLabelView
@@ -54,6 +55,18 @@ func newController(mainWindow *winc.Form, version string) *controller {
 		boldFont:   winc.NewFont("Microsoft YaHei UI", 9, winc.FontBold),
 		qrTempFile: filepath.Join(os.TempDir(), "canyou_qrcode.png"),
 	}
+}
+
+// updateZipModeButton 同步打包模式按钮文字到当前配置（布局尚未创建时安全跳过）
+func (controller *controller) updateZipModeButton() {
+	if controller.zipModeButton == nil {
+		return
+	}
+	if controller.config.ZipMode == config.ZipModeDeflate {
+		controller.zipModeButton.SetText(buttonZipDeflate)
+		return
+	}
+	controller.zipModeButton.SetText(buttonZipStore)
 }
 
 // updateGateHint 同步密码行的生效状态提示
@@ -121,6 +134,8 @@ func (controller *controller) applyLoadedConfig() {
 	if err := controller.fileServer.SetBandwidthLimits(controller.config.Bandwidth); err != nil {
 		log.Println("恢复限速设置失败:", err)
 	}
+	controller.fileServer.SetZipMode(controller.config.ZipMode)
+	controller.updateZipModeButton()
 	// 使用已保存的哈希恢复门禁生效状态
 	controller.fileServer.SetAccessPasswordHash(controller.config.PasswordHash)
 	controller.updateGateHint()

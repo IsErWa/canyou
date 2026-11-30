@@ -33,34 +33,33 @@
     return fpCache;
   }
   window.CANYOU_DID=deviceFP();
-  // 设备名称：聊天昵称优先，没设过昵称时按 UA 推断平台；门禁授权时随 did 一并落库，便于后台名单复用
-  window.canyouDeviceName=function(){
-    var n='';
-    try{ n=localStorage.getItem('canyou.chat.name')||''; }catch(e){}
-    if(!n){
-      var ua=navigator.userAgent;
-      if(/Android/.test(ua)) n='Android 设备';
-      else if(/iPhone|iPad|iPod/.test(ua)) n='iOS 设备';
-      else if(/Windows/.test(ua)) n='Windows 电脑';
-      else if(/Macintosh|Mac OS/.test(ua)) n='Mac';
-      else if(/Linux/.test(ua)) n='Linux 电脑';
-      else n='未知设备';
-    }
-    return n.slice(0,32);
+  // 设备类型：按 UA 推断短标签，门禁解锁时随 did 一并上报，服务端拼 IP 尾段生成登记名（如 Windows-38）。
+  // 只报类型不报昵称：昵称落库会被再次拼尾缀，名字会叠成"电脑-76-76-76"；权威名由后端下发、前端仅缓存展示
+  window.canyouDeviceType=function(){
+    var ua=navigator.userAgent;
+    if(/Android/.test(ua)) return 'Android';
+    if(/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+    if(/Windows/.test(ua)) return 'Windows';
+    if(/Macintosh|Mac OS/.test(ua)) return 'Mac';
+    if(/Linux/.test(ua)) return 'Linux';
+    return '未知设备';
   };
   // 不能放 header 的场合（页面跳转、下载链接）退回 URL 参数：给同源内部相对链接拼上 did；
   // 旧链接里残留的 did/id 必须先清掉再拼当前身份，否则失效旧值排在前面会永久卡住门禁识别
-  window.canyouWithDid=function(href){
+  window.canyouWithDid=function(href,purpose){
     if(!window.CANYOU_DID||typeof href!=='string'||href.charAt(0)!=='/'||href.charAt(1)==='/') return href;
+    var cy=(purpose==='download'||purpose==='preview')?purpose:'';
     try{
       var u=new URL(href,location.href);
       u.searchParams.delete('did');
       u.searchParams.delete('id');
+      u.searchParams.delete('cy');
       u.searchParams.set('did',window.CANYOU_DID);
+      if(cy) u.searchParams.set('cy',cy);
       return u.pathname+u.search+u.hash;
     }catch(e){
       if(href.indexOf('did=')!==-1) return href;
-      return href+(href.indexOf('?')===-1?'?':'&')+'did='+window.CANYOU_DID;
+      return href+(href.indexOf('?')===-1?'?':'&')+'did='+window.CANYOU_DID+(cy?('&cy='+cy):'');
     }
   };
   Array.prototype.forEach.call(document.querySelectorAll('a[href]'),function(a){

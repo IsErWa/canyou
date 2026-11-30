@@ -50,7 +50,7 @@ func TestResourceOrder(t *testing.T) {
 	}
 	page := body.String()
 	blocks := regexp.MustCompile(`(?s)<script>(.*?)</script>`).FindAllStringSubmatch(page, -1)
-	expected := []string{"theme-bootstrap.js", "identity.js", "theme.js", "workspace.js", "files.js", "upload-dialog.js", "upload.js", "chat.js"}
+	expected := []string{"theme-bootstrap.js", "identity.js", "theme.js", "workspace.js", "files.js", "downloads.js", "upload-dialog.js", "upload.js", "chat.js"}
 	if len(blocks) != len(expected) {
 		t.Fatalf("脚本数量变化：%d", len(blocks))
 	}
@@ -159,7 +159,7 @@ async function run(page,responses,submissions=[]){
   };
   const sandbox={
     console,Promise,AbortController,setTimeout,clearTimeout,
-    CANYOU_DID:allowed.did,canyouDeviceName:()=> '客户端名称',canyouWithDid:href=>href+'#identity',
+    CANYOU_DID:allowed.did,canyouDeviceType:()=>'Windows',canyouWithDid:href=>href+'#identity',
     matchMedia:()=>({matches:false,addEventListener(){}}),
     localStorage:{getItem:key=>cache.get(key)||null,setItem:(key,value)=>cache.set(key,value)},
     document:{getElementById:id=>elements[id]||null,documentElement:{style:{},setAttribute:(key,value)=>attrs[key]=value}},
@@ -192,7 +192,7 @@ async function run(page,responses,submissions=[]){
     else assert.equal(result.redirects.length,1);
 
     result=await run(page,[check(missing(false)),unlock(allowed)]);
-    assert.equal(result.calls.length,2);assert.equal(result.calls[1].body.name,'客户端名称');
+    assert.equal(result.calls.length,2);assert.equal(result.calls[1].body.name,'Windows');
     assert.equal(result.calls[1].body.did,allowed.did);assert.ok(!result.calls[1].body.password);
     if(page==='files')assert.equal(result.device.id,7);
     else assert.equal(result.redirects.length,1);
