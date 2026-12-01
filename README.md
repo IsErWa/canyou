@@ -125,8 +125,8 @@
 
 ## 🖥️ 系统要求
 
-- **操作系统**：仅支持 **Windows**（依赖 Win32 GUI）
-- **安卓客户端**：Android 10（API 29）及以上，建议 Android 13 及以上（通知权限）
+- **操作系统**：桌面版仅支持 **Windows**（依赖 Win32 GUI）；手机版为 Android 10（API 29）及以上
+- **安卓客户端**：建议 Android 13 及以上（13 起通知改为运行时权限，拒绝后系统不显示常驻通知）
 - **网络**：访问方需与本机处于**同一局域网**
 - 无需安装运行库（纯 Go 静态编译，禁用 CGO）
 
@@ -280,7 +280,8 @@ bash scripts/md2html.sh
 - **服务端是独立内核**：纯 Kotlin 重写（不嵌 Go、无 CGO/NDK），HTTP、WebSocket、ZIP 均为自写实现；语义由仓库内 `contract/` 的 Go 夹具守着，PC 改了行为必须同时重录夹具。
 - **前台服务**：常驻通知显示访问地址与在途传输数；息屏或被系统回收后重新打开应用会自动恢复。
 - **权限**：通知（Android 13+）与「所有文件访问权限」（Android 11+）需按面板提示授予，否则服务无法直接读写共享目录。
-- **与 PC 的差异**：见 [`docs/android/DIFFERENCES.md`](docs/android/DIFFERENCES.md)。
+- **安装**：APK 走侧载（不上 Google Play）。首次安装需在系统设置里为用到的文件管理器或浏览器打开「允许安装未知来源应用」（Android 8 起按应用授权，装完可以关掉）。
+- **与 PC 的差异**：见 [`docs/android/DIFFERENCES.md`](docs/android/DIFFERENCES.md)。平台专有的几条：启动时**没有防火墙放行提示**（改为系统省电策略需手动放行）、**没有系统托盘/最小化**概念、目录选择走 **SAF 系统目录选择器**而不是路径输入框。
 
 构建（JDK 17 + Android SDK，Gradle 8.7）：
 

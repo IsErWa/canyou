@@ -125,8 +125,8 @@ Settings, chat, download history, and online devices are peer panels. Appearance
 
 ## 🖥️ Requirements
 
-- **OS**: **Windows** only (relies on the Win32 GUI)
-- **Android app**: Android 10 (API 29) or newer; Android 13+ recommended (notification permission)
+- **OS**: desktop builds run on **Windows** only (relies on the Win32 GUI); the phone app runs on Android 10 (API 29) or newer
+- **Android app**: Android 13+ recommended (since 13 the notification permission is a runtime prompt; if denied the persistent notification is hidden)
 - **Network**: clients must be on the **same local network (LAN)**
 - No runtime needed (pure Go, statically compiled, CGO disabled)
 
@@ -280,7 +280,8 @@ The same web front end also ships as an Android app: the phone itself is the ser
 - **Independent server core**: rewritten in pure Kotlin (no embedded Go, no CGO/NDK). HTTP, WebSocket and ZIP are all hand-written; semantics are pinned by the Go fixtures in `contract/`, so any desktop behaviour change must re-record them in the same commit.
 - **Foreground service**: a persistent notification shows the access address and in-flight transfers; reopening the app after the process is killed restores the service.
 - **Permissions**: notifications (Android 13+) and “All files access” (Android 11+) must be granted as prompted, otherwise the server cannot read or write the shared folder directly.
-- **Differences from desktop**: see [`docs/android/DIFFERENCES.md`](docs/android/DIFFERENCES.md).
+- **Installation**: the APK is sideloaded (not published on Google Play). The first install requires allowing “install unknown apps” for the file manager or browser you use (Android 8+ grants this per app, and it can be turned off afterwards).
+- **Differences from desktop**: see [`docs/android/DIFFERENCES.md`](docs/android/DIFFERENCES.md). The platform-specific ones: there is **no firewall prompt** on start (battery optimizations must be allowed manually instead), there is **no tray / minimize** concept, and folders are picked through the **SAF system directory picker** instead of a path field.
 
 Build (JDK 17 + Android SDK, Gradle 8.7):
 

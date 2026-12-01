@@ -15,6 +15,7 @@
 | ZIP | 标准库 `archive/zip` | 自写（`zip/ZipStreamWriter`） | 否，store 模式逐字节一致 |
 | 前端资产 | `go:embed` 打进 EXE | 构建期 `syncWebuiAssets` 拷进 `assets/webui` | 否，同一份源文件 |
 | 二维码 | `skip2/go-qrcode` | ZXing `core`（纯 Java，无 CameraX） | 否，只影响出图库 |
+| UI 依赖 | Win32 原生控件（winc） | 平台 `Theme.Material` 主题 + 自绘控件（`NumericEdit`/`IPCombo` 等）；未引入 `material-components`，也未用 Compose（PLAN Phase 1 的「Views + Material」按平台主题落地，省体积） | 否 |
 
 ## 2. 存储与路径
 
@@ -67,8 +68,8 @@
 | 版本号 | 文件版本四段 + 字符串版本 | `versionName`（= PC 的 `ProductVersion`）+ `versionCode`（`major*1e6 + minor*1e3 + patch`） |
 | 产物 | `dist/bin/Canyou-<VER>.exe`（单文件） | `dist/Canyou-android-<releaseVersion>.apk`（单 APK，无 ABI 分包） |
 | 签名 | 无需 | `CANYOU_KEYSTORE` 等四个环境变量；keystore 不入库 |
+| 分发 | GitHub Releases（双击 EXE 运行） | GitHub Releases（侧载 APK：`adb install` 或文件管理器，首次须允许「安装未知来源应用」）；F-Droid 会因 `MANAGE_EXTERNAL_STORAGE` 拒绝收录 |
 | CI | `.github/workflows/release.yml`（tag `v*`） | `.github/workflows/android.yml`（tag `v*-android`，先跑契约再出包） |
-| 分发 | GitHub Releases | GitHub Releases（APK 侧载）；F-Droid 会因 `MANAGE_EXTERNAL_STORAGE` 拒绝收录 |
 
 ## 7. 明确不做的差异
 
