@@ -1,0 +1,34 @@
+# AGENTS.md
+
+本仓库并行开发两个客户端，共享程度不同。接手任何任务前先读完本页。
+
+## 分支现状
+
+| 分支 | 角色 | 内核 |
+| --- | --- | --- |
+| `go-pc` | Windows 桌面版，主线（已发布 `v2.0.0-go-pc`） | Go：`internal/**` + `internal/desktop`（winc） |
+| `android` | 安卓版，开发中 | 纯 Kotlin 自写 HTTP 服务，**不含 Go 代码** |
+
+标签命名：`v<x.y.z>-go-pc`、`v<x.y.z>-android`。
+
+## 硬约束
+
+1. Android 提交不得进入 `go-pc`；PC 侧修复用 `cherry-pick` 单向同步到 `android`。
+2. `internal/webui/{templates,styles,scripts}` 是两端唯一共享资产（Gradle 构建期同步进 APK assets）。改它必须同步更新 `contract/` fixtures，否则两端行为悄悄分叉。
+3. PC 侧 `go test ./...`、`go vet ./...`、`tests/integration` 必须全程全绿；抽取 fixtures 不得改动 PC 业务代码路径。
+4. 截图与文档匿名化：不得出现真实 IP、主机名、Windows 账户目录、共享绝对路径、访问密码、真实文件名。
+5. 动手前先读 `docs/android/STATUS.md` 的「当前焦点」；收工前必须更新状态看板与进度日志。
+
+## 文档索引
+
+- `docs/android/PLAN.md` —— 安卓版执行计划与任务编号表（权威版本，方案改动只改这里）
+- `docs/android/STATUS.md` —— 执行状态、已确认决策、已知坑、进度日志
+- `README.md` / `README.en.md` —— 面向用户
+
+## 接手协议（新 Agent 冷启动 5 步）
+
+1. 读本页。
+2. 读 `docs/android/STATUS.md` 的「当前焦点」与「已知坑」。
+3. `git log --oneline -15`。
+4. 跑一遍现有验证：PC 侧 `go build ./...`；安卓侧 `./gradlew test`（骨架未建时可跳过）。
+5. 把要做的任务在 `STATUS.md` 里置为 `in-progress`，再开始改代码。
