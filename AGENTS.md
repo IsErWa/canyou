@@ -23,6 +23,7 @@
 
 - `docs/android/PLAN.md` —— 安卓版执行计划与任务编号表（权威版本，方案改动只改这里）
 - `docs/android/STATUS.md` —— 执行状态、已确认决策、已知坑、进度日志
+- `tools/probe/` —— Phase 0 探针（纯 JVM + 本地 Go，**不依赖 Android SDK**）：`run.ps1` 一条命令跑完 A0-1/A0-2/A0-3；`java/` 是被测的自写最小实现，`gohttp/`、`gozip/`、`wsclient/` 是用 Go 标准库与 gorilla 做参照的对端
 - `README.md` / `README.en.md` —— 面向用户
 
 ## 接手协议（新 Agent 冷启动 5 步）
@@ -30,5 +31,5 @@
 1. 读本页。
 2. 读 `docs/android/STATUS.md` 的「当前焦点」与「已知坑」。
 3. `git log --oneline -15`。
-4. 跑一遍现有验证：PC 侧 `go build ./...`；安卓侧 `./gradlew test`（骨架未建时可跳过）。
+4. 跑一遍现有验证：PC 侧 `go build ./...`；Phase 0 探针 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\probe\run.ps1`（无需 Android SDK，末行应为 `PHASE 0: 已接入探针全部通过`）；安卓侧 `./gradlew test`（骨架未建时可跳过）。
 5. 把要做的任务在 `STATUS.md` 里置为 `in-progress`，再开始改代码。

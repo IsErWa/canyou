@@ -6,9 +6,9 @@
 
 ## 当前焦点
 
-- 进行中：无。下一步 `A0-1`（zip store 精确长度探针）。
-- 卡点：本机无 Android SDK、无 Gradle、无 kotlinc（实测见 K-8）。`A1-1` 及之后依赖 `assembleDebug` 的任务无法验证；`A0-*` 三项可用 JDK 17 的 `javac`/`java` 以纯 JVM 方式先跑。
-- 待用户决定：① Phase 0 路线（纯 JVM harness / 先装 Android SDK+Gradle / 盲写骨架）；② `AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
+- 进行中：无。Phase 0 三项探针全部通过（`tools/probe`），下一步 `A1-1`（Gradle/AGP 工程与目录骨架）。
+- 卡点：本机无 Android SDK、无 Gradle、无 kotlinc（实测见 K-8）。`A1-1` 及之后依赖 `assembleDebug` 的任务在装好 SDK 之前无法验证；`A0-*` 已用 JDK 17 的 `javac`/`java` 以纯 JVM 方式跑完。
+- 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
 分支：`android`（从 `go-pc` HEAD `bcb9279` 切出）。基线提交：见「进度日志」最新一条。
 
@@ -18,10 +18,10 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A0-1 | zip store 精确长度探针 | pending | — | 与 Go 产物除时间戳外逐字节 diff 为空；`Content-Length` 与实际字节相等 | — |
-| A0-2 | 自写 HTTP 层边界探针 | pending | — | Range/206/If-Range/HEAD/keep-alive/chunked/multipart 跨 buffer 全过 | — |
-| A0-3 | RFC6455 服务端探针 | pending | — | 与现有 `chat.js` 真实连通，含掩码/分片/ping-pong/关闭码 | — |
-| A0-4 | 探针结论归档 | pending | — | 三项均 `done` 或写明退路 | — |
+| A0-1 | zip store 精确长度探针 | done | 待回填 | `tools/probe/run.ps1`：8 条目 store zip 为 1286808 字节，与 Go 产物逐字节一致（286 个字段 0 差异、8 条 CRC 一致）；补零分支长度不变；deflate 只验可解压（K-9） | 2026-12-01 |
+| A0-2 | 自写 HTTP 层边界探针 | done | 待回填 | `tools/probe/run.ps1`：`报文比对: 54/54`，Range/206/If-Range/If-None-Match/HEAD/keep-alive/chunked/multipart 跨 buffer 全过；multipart 8 种切分位置一致 | 2026-12-01 |
+| A0-3 | RFC6455 服务端探针 | done | 待回填 | `tools/probe/run.ps1`：`WS 比对: 102 项通过 / 0 项不一致`，与 gorilla/websocket v1.5.3 双向互通 + 13 种握手变体 + 16 例非法帧矩阵 | 2026-12-01 |
+| A0-4 | 探针结论归档 | done | 待回填 | 三项均 `done`，坑位已落 K-10..K-23，「进度日志」含复跑命令与原始数字 | 2026-12-01 |
 
 ### Phase 1 工程骨架
 
@@ -162,9 +162,99 @@
   处理：验收分两档 —— store 要求逐字节 diff 为空且 `Content-Length` 严格相等；deflate 只要求 zip 结构合法、条目与内容一致。两端浏览器侧只需「能解压 + 进度可用」。
   影响面：`A0-1`、`A2-5`、`A4-2` 的验收口径。
 
+- **K-10 `ZipInputStream` 拒绝 STORED + 数据描述符**
+  症状：用 `java.util.zip.ZipInputStream` 回读 A0-1 的 store 产物，抛 `only DEFLATED entries can have EXT descriptor`。
+  根因：Go `archive/zip` 对每个条目都置通用标志位 0x8（数据描述符），JDK 流式读取器不接受 STORED 配 EXT，但浏览器、Windows 资源管理器、7-Zip 均正常。
+  处理：安卓侧回读 zip 只能用 `ZipFile`（有随机访问）或自解中央目录；不要用 `ZipInputStream` 验证产物。测试套件里也不要把 `ZipInputStream` 当断言工具。
+  影响面：`A0-1`、`A2-5`、`A2-7`。
+
+- **K-11 zip 长度必须预估算出，不能写完再量**
+  症状：想用「先写到临时文件再取大小」来充当 `Content-Length`，遇到 GB 级目录时磁盘与时间都撑不住，进度条也没法按字节推进。
+  根因：PC 版是流式直写并把 `Content-Length` 事先算好（局部头 30/中央目录 46/结束记录 22，按条目名与大小累加）。
+  处理：照 A0-1 已验证的帧布局自算（8 条目 → 1286808 字节、286 个字段 0 差异、补零分支长度不变），写出口径固定为「先算后写」。
+  影响面：`A2-5`、`A2-7`。
+
+- **K-12 2 GB 上传上限只能模拟验证**
+  症状：按「真灌 2 GB」验收 A2-8，单机跑一次就要几分钟且吃满磁盘。
+  根因：上限判定发生在 `Content-Length` 与 multipart 计数两处，与数据本身无关。
+  处理：探针用「声明超过上限的 `Content-Length`」+ 「分片计数溢出」两组用例覆盖，走同一代码路径而不实际灌满 2 GB（见 `tools/probe/gohttp/main.go` 注释）。
+  影响面：`A2-8`、`A0-2`。
+
+- **K-13 同名查询参数只能取第一个**
+  症状：`?a=1&a=2` 在两端取到不同的值。
+  根因：Go 的 `r.URL.Query().Get(k)` 返回 `vs[0]`（第一个），而 `tools/probe/java/HttpLite.java` 的 `queryParam` 取最后一个。
+  处理：`A2-1` 在正式实现里改成取第一个，并把这条当成「照 PC 对齐」的硬口径；探针夹具不覆盖同名多值，因此它不会被自动化发现。
+  影响面：`A2-1`、`A2-11`（`/api/gate?check` 等）。
+
+- **K-14 multipart boundary 是 60 个十六进制字符**
+  症状：自算出 multipart 响应的 `Content-Length` 与 Go 差一位。
+  根因：Go `mime/multipart` 的 `randomBoundary` 生成 30 个随机字节后按 `%x` 格式化，得到 **60** 个小写十六进制字符（`writer.go:85`），不是「30 个字母数字」。
+  处理：`A2-3` 的多区间 206 响应按 60 字符 boundary 算长度；比对时把 boundary 字面值归一化再比字节。
+  影响面：`A2-3`、`A4-2`。
+
+- **K-15 响应头顺序不是契约**
+  症状：直接逐字节 diff 两端响应，报出一批「只差头顺序」的假失败。
+  根因：两侧都用 map 装响应头，遍历顺序与实现细节挂钩；`Content-Length`/`Date`/`Connection` 还由各自的框架层插入。
+  处理：比对前先按「状态行 + 头排序 + 实体」归一化（`WsProbe.Resp.toString` 就是这套），真正的契约只有头的集合与实体字节。
+  影响面：`A0-2`、`A0-3`、`A4-2`。
+
+- **K-16 小实体必须写 `Content-Length`，不能默认分块**
+  症状：拒绝握手/错误页在自写实现里是 `Transfer-Encoding: chunked`，Go 是 `Content-Length`，两端报文对不上。
+  根因：`net/http` 对 `http.Error` 这类小实体直接声称长度，写完立即结束；自写 HTTP 层默认「长度未知就分块」。
+  处理：凡是复刻 `http.Error` 的响应，都显式写 `Content-Length`（`WsProbe.plainBody`/`ProbeServer.error`），再交给统一的提交逻辑。
+  影响面：`A0-2`、`A0-3`、`A2-1`。
+
+- **K-17 ServeMux 用未解码路径判非规范**
+  症状：`/files/../secret.txt` 会得到 307，而 `/files/%2e%2e/secret.txt` 直接 404，两端若判据不同就会一边跳转一边不跳。
+  根因：Go 的 `ServeMux` 拿 `r.URL.EscapedPath()`（未解码的 request-target）做 `cleanPath` 比对，而 `StripPrefix`/`FileServer` 作用在解码后的 `URL.Path` 上。
+  处理：路由层用原始 path 判 `clean` 并 307，取文件时用 `decodedPath()` 再 `path.Clean`，编码过的 `..` 只能落到「文件不存在」。
+  影响面：`A2-1`、`A2-3`（`tools/probe/java/ProbeServer.java` 已按此实现并验证）。
+
+- **K-18 PC 版会把服务端绝对路径写进 HTTP 响应**
+  症状：上传失败时响应里带着服务端的绝对路径。
+  根因：PC 版把 `os` 层错误原样拼进消息（`HttpProbe` 第 540 行附近注释）。
+  处理：安卓侧同样照发以保 parity，但根路径必须是 App 的私有目录；**不要**把它当可改的「体验优化」，否则 A4-2 的字节级比对会失败。要不要在两端一起改，属于产品决定。
+  影响面：`A2-8`、`A4-2`、`A6-2`。
+
+- **K-19 处理器提前断连必须发 RST**
+  症状：客户端拿不到刚写出的响应，报 `Connection reset`。
+  根因：处理器不读尽请求体就结束，内核接收缓冲里还有未读数据，`close` 会回 RST 并把已发出的数据一起丢掉。
+  处理：自写 HTTP 层在「提前结束」路径上显式 `setSoLinger(true, 0)`（`HttpLite.Response.abortAfter`），与 `net/http` 的观感一致；探针里上传超限、非法方法等用例都断言两端同为 reset。
+  影响面：`A0-2`、`A2-1`、`A2-8`。
+
+- **K-20 RFC6455 的判定细节必须照抄 gorilla**
+  症状：安卓侧客户端在某种异常帧上被 PC 断开，而在其它帧上又比 PC 宽松，表现为「偶发断线」。
+  根因：gorilla v1.5.3 的具体行为并不都是 RFC 明文：①非法帧按 `RSV1→RSV2→RSV3→(控制帧长度/控制帧 FIN/数据帧插队/孤儿 continuation/未知 opcode)→bad MASK` 的顺序收集文本，`join(", ")` 后发 **1002**（文本截断到 125 字节）；②**不校验最短长度编码**（126 承载 <126 也接受）；③读上限超限发 **1009** 但**不发关闭帧就不读载荷**（见 K-21）；④close 载荷 <2 字节 → 记 **1005**，非法码 → `bad close code N` + 1002，reason 非 UTF-8 → `invalid utf8 payload in close frame` + 1002；⑤默认 close 回声**同码、reason 置空**；⑥`FormatCloseMessage(1005)` 返回**空载荷**；⑦核心层**不校验文本帧 UTF-8**。
+  处理：`tools/probe/java/WsLite.java` 逐条照抄，A2-13 直接以它为形状参照；改任何一条都要同步改探针期望。
+  影响面：`A2-13`、`A0-3`。
+
+- **K-21 读上限的 1009 关闭帧会被 RST 吞掉**
+  症状：同一用例在一侧观察到 `close:1009`，另一侧只看到 `readerr`。
+  根因：超限时 gorilla 只发 1009 就返回，载荷留在接收缓冲里，随后 `close` 触发 RST，把刚发出的 1009 一起丢掉。这是 TCP 层噪声，不是协议差异。
+  处理：探针改成「只发声明 17000 字节的帧头、不发载荷」，两端都稳定看到 1009；正式实现仍要照 gorilla「先发 1009 再断」。
+  影响面：`A0-3`、`A2-13`。
+
+- **K-22 hijack 之后连接归处理器，且要清掉读超时**
+  症状：WebSocket 一升级就立刻 `readerr`；或者会话 20 秒后无故断开。
+  根因：①自写 HTTP 层用 try-with-resources 收尾时会把已 hijack 的 socket 关掉；②`net/http` 的 `Hijack` 会清连接上的 deadline，而自写层不主动清就会继承 HTTP 的 soTimeout。
+  处理：升级时置 `handedOff` 标志让 `serve` 不关连接，同时在 `hijack()` 里 `setSoTimeout(0)`；升级后的超时由 WS 层自己的 ping/pong 保活决定。
+  影响面：`A2-1`、`A2-13`（`HttpLite.serve`/`Response.hijack` 已按此改）。
+
+- **K-23 已发过 close 的一端再回显 close 必然失败**
+  症状：主动发起关闭的一方收不到对端的关闭码，只拿到一个普通读错误。
+  根因：gorilla 的自定义 close handler 若把 `WriteControl` 的错误返回给读循环，第二次写 close 会得到 `ErrCloseSent`，`CloseError` 就被替换成普通错误。
+  处理：回显失败一律忽略并 `return nil`（与 gorilla 默认 handler 的观感对齐）；A2-13 的关闭路径也要按这个口径写。
+  影响面：`A2-13`、`A0-3`（`tools/probe/wsclient/main.go`）。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A0-3 + A0-4 | 新建 `tools/probe/wsclient`（gorilla/websocket v1.5.3 对端，`-dial`/`-serve` + 脚本 DSL）与 `tools/probe/java/WsLite.java`（照抄 gorilla 的帧校验、关闭码、握手校验）、`WsProbe.java`（编排三组用例）；结论归档到本文件 K-10..K-23** | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\probe\run.ps1` → `WS 比对: 102 项通过 / 0 项不一致（9529 ms）`，`PHASE 0: 已接入探针全部通过`，`exit=0`。覆盖：8 组双向互通 + 分片间插 ping（两方向）、13 种握手变体（与 gorilla 逐报文比对；`房间未打开` 为本实现专有分支只做单边断言）、16 例非法帧矩阵（掩码/RSV/opcode/控制帧长度/FIN/孤儿 continuation/close 载荷/64 位长度/读上限） | 无。已知退路：K-21 的 1009 观察只能靠「不发载荷」绕开 RST。
+
+- **2026-12-01 | A0-2 | 新建 `tools/probe/gohttp`（`net/http` 参照服务）与 `tools/probe/java/{HttpLite,HttpProto,MultipartStream,ProbeServer,TokenBucket,HttpProbe}`，把自写 HTTP 层与 `net/http` 逐报文对拍** | 同一条命令 → `报文比对: 54/54 用例完全一致`；`multipart 单元: 8 种切分位置结果一致`；`第三方客户端: java.net.http 完成 5/5 个请求`；限速 `60000 字节 @40000 B/s 用 544 ms`；Range/206/If-Range/If-None-Match/If-Match/HEAD/keep-alive/chunked/上传全过（超限用例两侧同为 `SocketException: Connection reset`，归为一类） | 无。结论：自写 HTTP 层可行，坑位见 K-13、K-16、K-17、K-18、K-19。
+
+- **2026-12-01 | A0-1 | 新建 `tools/probe/gozip`（用 Go `archive/zip` 造参照产物 + 字段清单）与 `tools/probe/java/ZipProbe.java`（按 Go 帧布局自算长度并逐字节比对）** | `清单: mode=store entries=8 goStoreLen=1286808 goActual=1286808`；`长度: java=1286808 go=1286808`；`字段比对: 覆盖 286 个字段，骨架差异 0，平台元数据差异 0`；`CRC: 8 条… 逐条一致`；补零分支长度仍为 1286808；deflate 产物 1287217 字节只验可解压（K-9） | 无。结论：store 模式的 `Content-Length` 可精确预估；坑位见 K-10、K-11。
 
 - **2026-11-30 | A-DOC | 从 `go-pc`（`bcb9279`）新建 `android` 分支，落地 `AGENTS.md`、`docs/android/PLAN.md`、`docs/android/STATUS.md`；同时实测本机工具链** | 落地前 `git status --short` 为空；`.gitignore` 未忽略 `docs/`；`go build ./...` 退出码 0（PC 代码零改动）；`git log -1 --format=%B` 落文件核验为无 BOM 的 UTF-8 | 需装 Android SDK 与 Gradle（K-8）才能进 A1-1；Phase 0 路线待用户定（当前焦点 ①）；K-6 待用户定；下一步 A0-1。
 

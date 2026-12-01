@@ -18,6 +18,9 @@ README.en.html
 # Go 构建缓存
 /bin/
 
+# Phase 0 探针的中间产物：JVM class、参考 zip、夹具目录、比对输出
+/tools/probe/out/
+
 # 编辑器 / IDE
 .idea/
 .vscode/
