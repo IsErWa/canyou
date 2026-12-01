@@ -45,7 +45,7 @@
 | A2-5 | `ZipStreamWriter` | done | `8614291` | `scripts/check-zip.ps1`：`store 产物与 Go 逐字节一致`（1286808 字节、长度预估相等）、补零分支同长、deflate 8/8 条回读一致 | 2026-12-01 |
 | A2-6 | `ListApi` | done | `2008d57` | `scripts/check-list.ps1`：24 例请求 + 7 例 JSON 转义，`对拍通过：134 行完全一致`；覆盖 200/404/400/405、穿越收敛、`null`/空体/重复键/尾随垃圾、`items` 为 `null` 的错误形态、CJK/emoji/`&`/U+2028 及银行家舍入 | 2026-12-01 |
 | A2-7 | `ZipApi` + 下载记录接入 | done | `679b8e5` | `scripts/check-zipdl.ps1`：30 例请求（单文件/单目录/多目标/逗号分隔/base 子目录/空目录/字节序/根混合/缺失/越界/等于 base/父级/`..` 收敛/非法转义/`;` 分隔/GET/无 did/非法 did/deflate×2 等），`对拍通过：290 行完全一致`；store 用例 `body-sha256` 与 Go 逐字节相同且 `Content-Length` 相等，deflate 只比条目结构（K-9/K-29）；下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果） | 2026-12-01 |
-| A2-8 | `UploadApi` | done | 本次提交 | `scripts/check-upload.ps1`：26 例请求（405 / 未配置 / 声明 2 GB+1 / 非 multipart / 无 boundary / 截断 / 无 file 分片 / 单文件 / 落盘重名 / 双文件 / 同请求重名 / 非法名 ×4 / 路径穿越 / Windows 路径 / 点文件 / 尾点 / 双扩展 / `filename*` / 空文件 / CJK / emoji 序 / 5 文件），`对拍通过：208 行完全一致`（响应头 + JSON 实体 + 落盘目录清单）；另跑 Kotlin 自检 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`（K-12；Go 侧需真灌 2 GB 才走得到） | 2026-12-01 |
+| A2-8 | `UploadApi` | done | `a24484e` | `scripts/check-upload.ps1`：26 例请求（405 / 未配置 / 声明 2 GB+1 / 非 multipart / 无 boundary / 截断 / 无 file 分片 / 单文件 / 落盘重名 / 双文件 / 同请求重名 / 非法名 ×4 / 路径穿越 / Windows 路径 / 点文件 / 尾点 / 双扩展 / `filename*` / 空文件 / CJK / emoji 序 / 5 文件），`对拍通过：208 行完全一致`（响应头 + JSON 实体 + 落盘目录清单）；另跑 Kotlin 自检 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`（K-12；Go 侧需真灌 2 GB 才走得到） | 2026-12-01 |
 | A2-9 | `DownloadsApi` + `DownloadRecorder` | pending | — | 三类型三态、合并窗口、保留条数 | — |
 | A2-10 | SQLite 打开与迁移 | pending | — | schema 与旧 Go `sqlite.go` 一致；版本拦截生效 | — |
 | A2-11 | `GateApi` | pending | — | 403/500 语义、`check` 不新增、`theme` 不补建 | — |
