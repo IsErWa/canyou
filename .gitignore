@@ -21,6 +21,9 @@ README.en.html
 # Phase 0 探针的中间产物：JVM class、参考 zip、夹具目录、比对输出
 /tools/probe/out/
 
+# 本机验证安卓构建时临时下载的 Gradle 发行版与 Android SDK 安装脚本
+/.toolchain/
+
 # 编辑器 / IDE
 .idea/
 .vscode/
