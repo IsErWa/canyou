@@ -8,7 +8,7 @@ plugins {
 
 // ---- A5-1 版本注入 ----
 // scripts/android_version.ps1 归一 PC 的 VER 后写 android/version.properties（不入库）：
-//   versionName=1.0.1 / versionCode=1000001 / releaseVersion=v1.0.1
+//   versionName=1.0.1.0 / versionCode=1000001 / releaseVersion=v1.0.1
 // 本地未生成该文件时回退到开发默认值。release 的包名由 CI 用 releaseVersion 重命名。
 val canyouVersionProps = Properties().apply {
     val f = rootProject.file("version.properties")
@@ -92,13 +92,11 @@ android {
         buildConfig = true
     }
 
-    // assets 全是构建产物：源在 internal/webui，这里只挂目录，不在 app/src/main/assets 里维护副本
-    sourceSets.getByName("main").assets.srcDir(syncWebuiAssets.map { it.destinationDir })
-}
-
-// 让资源合并任务显式依赖同步任务，不依赖 Provider 的隐式依赖推断
-tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
-    dependsOn(syncWebuiAssets)
+    // assets 全是构建产物：源在 internal/webui，这里只挂目录，不在 app/src/main/assets 里维护副本。
+    // 直接挂 TaskProvider（而不是它的 destinationDir）：Gradle 会把同步任务记成该目录的 builtBy，
+    // 资源合并、lint 模型、打包等所有消费者都会自动依赖它。只挂目录、再逐个任务补 dependsOn
+    // 会漏掉 lint 这类非固定集合的消费者（A5-1 的 release 构建就是这么失败的）。
+    sourceSets.getByName("main").assets.srcDir(syncWebuiAssets)
 }
 
 dependencies {
