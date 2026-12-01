@@ -6,8 +6,8 @@
 
 ## 当前焦点
 
-- 进行中：`A1-1`..`A1-4`。Phase 0 三项探针已全部通过（`tools/probe`），下一步需要 Android SDK 才能验证 `assembleDebug`。
-- 卡点：本机无 Android SDK、无 Gradle、无 kotlinc（实测见 K-8）。`A1-1` 及之后依赖 `assembleDebug` 的任务在装好 SDK 之前无法验证；`A0-*` 已用 JDK 17 的 `javac`/`java` 以纯 JVM 方式跑完。
+- 进行中：`A2-1`（HTTP 层已按 `tools/probe/java/HttpLite.java` 逐条转写成 Kotlin，**待编译回归**）；`A1-1` 仍在 `blocked`，`A1-2`..`A1-4` 在 `in-progress`。
+- 卡点：本机无 Android SDK、无 Gradle、无 kotlinc（实测见 K-8），因此 `android/` 下的 Kotlin 代码全部「已写未验证」。`A0-*` 已用 JDK 17 的 `javac`/`java` 以纯 JVM 方式跑完。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
@@ -37,7 +37,7 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A2-1 | `HttpServer`/`HttpRequest`/`HttpResponse` | pending | — | A0-2 用例回归 | — |
+| A2-1 | `HttpServer`/`HttpRequest`/`HttpResponse` | in-progress | 本次提交 | 已落地 `net/HttpServer.kt`、`HttpRequest.kt`、`HttpResponse.kt`、`HttpParser.kt`、`HttpStreams.kt`、`HttpProto.kt`（照 `HttpLite.java` 逐条转写，K-13 已改取第一个查询值）；**未编译**：无 Gradle/kotlinc（K-8），A0-2 回归待工具链就绪 | 2026-12-01 |
 | A2-2 | `MultipartStream` | pending | — | 与 Go 解析结果字段级一致 | — |
 | A2-3 | `RangeSpec` 与静态文件服务 | pending | — | `ETag`/`Last-Modified`/`Accept-Ranges` 与 Go 对齐 | — |
 | A2-4 | `TokenBucket` 双层限速 | pending | — | 与 Go `bandwidth` 同用例对照 | — |
@@ -251,6 +251,8 @@
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-1 | 落地 Kotlin HTTP 层 `net/{HttpServer,HttpRequest,HttpResponse,HttpParser,HttpStreams,HttpProto}.kt`：逐条转写已通过 A0-2 的 `HttpLite.java`（accept 循环、请求行/头部上限 64 KiB·100 行、chunked 与 Content-Length 解码、成帧三态、`Counting` 长度对账、keep-alive、hijack 清 soTimeout、abortAfter 走 RST、裸 400 断连收尾），并按 K-13 把 `queryParam` 改成取第一个值** | **未能验证**：本机无 Gradle/kotlinc（K-8），只做了逐行对读；转写中修掉一处 Java 侧隐患：查询串解码改为 `strictDecode`（`%` 后不是两位十六进制时整对丢弃，与 Go `ParseQuery` 一致） | 装好工具链后先 `./gradlew compileDebugKotlin`，再用 A0-2 报文夹具回归 | 2026-12-01 |
 
 - **2026-12-01 | A1-1..A1-4 | 落地 `android/` Gradle 工程骨架（AGP 8.5.2 + Gradle 8.7 + Kotlin 1.9.24、版本目录 `gradle/libs.versions.toml`）、`app` 模块（manifest / res / proguard / 本地化 .gitignore）、`syncWebuiAssets` 同步任务、六层包 `app/api/net/ws/zip/store`、ZXing `core` 依赖** | **未能验证构建**：`gradle`/`kotlinc`/`adb`/`sdkmanager` 均不存在，`ANDROID_HOME` 为空，`~/.gradle/wrapper/dists` 里只有两个未完成的 `.part`（K-8 补充）；已核对：骨架文件均已写入，源目录 `internal/webui` 零改动 | `A1-1` 记 `blocked`；`A1-2`/`A1-3`/`A1-4` 记 `in-progress`。装好 SDK 后按「当前焦点」的解锁步骤一次跑通（含 `gradle wrapper` 生成 `gradle-wrapper.jar`）
 
