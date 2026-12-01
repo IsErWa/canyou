@@ -18,10 +18,14 @@ class LocalStore(dir: File) : Closeable {
     /** 下载记录：A2-9 的业务规则 + A2-10 的 SQLite 桶实现（[MemoryDownloadDb] 退为探针专用） */
     val downloads: DownloadStore
 
+    /** 门禁设备名单：A2-12 的规则 + 与 Go 同形的读写语句（门禁与聊天的权威设备资料都在这里） */
+    val devices: SqliteDeviceStore
+
     init {
         // 任何一步迁移失败都直接抛出：宁可让服务起不来，也不能带着半个 schema 继续跑
         SqliteSchema.initialize(session)
         downloads = DownloadStore(SqliteDownloadDb(session))
+        devices = SqliteDeviceStore(session)
     }
 
     override fun close() {

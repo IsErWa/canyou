@@ -6,7 +6,7 @@
 
 ## 当前焦点
 
-- 进行中：`A2-10` 已完成（`store/SqlSession`、`store/SqliteSchema`、`store/SqliteDownloadDb`、`store/LocalStore`，来源 `git show 9b79629^:internal/storage/*.go`）；下一项 `A2-11`（`GateApi` 与 Go 门禁语义对齐，`allowed_devices` 的读写 SQL 已在 A2-10 建好）。`A2-1`..`A2-10` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 逐行对拍、`A2-7` 有 `/zip` 逐行对拍、`A2-8` 有 `/upload` 逐行对拍、`A2-9` 有下载记账与 `/api/downloads` 逐行对拍（状态快照 + 接口响应头与 JSON）、`A2-10` 有 Kotlin 内存模型与真 SQLite 的双引擎快照对拍（建库/迁移/裁剪/下载记账户籍）。
+- 进行中：`A2-11`/`A2-12` 已完成（`api/GateApi`、`app/DeviceRules`、`store/{Devices,SqliteDeviceStore,MemoryDeviceStore}`，来源 `internal/gate/gate.go` 与 `internal/device/device.go`）；下一项 `A2-13`（`ChatRoom` + WS 集成）。`A2-1`..`A2-12` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6`..`A2-9` 各有 Go oracle 逐行对拍、`A2-10` 有内存模型与真 SQLite 的双引擎快照对拍、`A2-11`/`A2-12` 有门禁 HTTP 与设备规则的双引擎对拍（真实 `gate.Wrap` + bbolt 落库结果）。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
@@ -48,8 +48,8 @@
 | A2-8 | `UploadApi` | done | `a24484e` | `scripts/check-upload.ps1`：26 例请求（405 / 未配置 / 声明 2 GB+1 / 非 multipart / 无 boundary / 截断 / 无 file 分片 / 单文件 / 落盘重名 / 双文件 / 同请求重名 / 非法名 ×4 / 路径穿越 / Windows 路径 / 点文件 / 尾点 / 双扩展 / `filename*` / 空文件 / CJK / emoji 序 / 5 文件），`对拍通过：208 行完全一致`（响应头 + JSON 实体 + 落盘目录清单）；另跑 Kotlin 自检 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`（K-12；Go 侧需真灌 2 GB 才走得到） | 2026-12-01 |
 | A2-9 | `DownloadsApi` + `DownloadRecorder` | done | `5547799` | `scripts/check-downloads.ps1`：`对拍通过：328 行完全一致`；覆盖三类（`file`/`zip`/`preview`）三态（`running`/`done`/`aborted`）、preview 5 分钟合并窗口（含恰好 5 分钟与 5 分 1 秒）、保留条数 0–100000 与越界报错、`recentPreview` 只向前扫 8 条、`DeleteDownloads` 跳过 running、`MarkStaleRunning` 跨设备改写、`X-Device-ID`/`?did=` 取值与非法回落、`/api/downloads` 的 405/400/500/200 与键序（`active`<`ok`<`records`<`retention`）；单次拉取固定 `limit=0`（等价 Go 的 `LoadDownloads(did, 0)`，即 200 条叠加 500 上限，请求体的 `limit` 字段两边都不使用） | 2026-12-01 |
 | A2-10 | SQLite 打开与迁移 | done | `f9fe0d1` | `scripts/check-sql.ps1`：`对拍通过：74 行完全一致`、`82 次查询与录制结果一致`；8 个场景（全新库 / 旧版 `did` 主键门禁表迁移 / 中间态补 `color`+`theme` / `user_version=2` 拒绝且不改库 / `settings.retention=0` 报错且不裁剪 / 5 条聊天裁剪成最新 2 条 / 二次打开幂等 / 下载记录与 `MemoryDownloadDb` 逐条一致）；终态快照逐列比对 `pragma_table_info` 的 name/type/notnull/default/pk 与 `WITHOUT ROWID` | 2026-12-01 |
-| A2-11 | `GateApi` | pending | — | 403/500 语义、`check` 不新增、`theme` 不补建 | — |
-| A2-12 | `DeviceRules` | pending | — | 名称/did/头像色/`WithIPTail` 用例 | — |
+| A2-11 | `GateApi` | done | TBD | `scripts/check-gate.ps1`：`对拍通过：348 行完全一致`；覆盖 `check` 不新增、`theme` 不补建、密码错 403、未授权导航出密码页而接口 403、`did` 取值顺序（header → 多个 `?did=` 从后往前 → `?id=`）、`favicon.ico` 直通、`Cache-Control: no-store`、非法 JSON/顶层 `null`、键序 `allowed`<`did`<`id`<`name`<`ok`<`theme`、`requiresPassword` 随密码开关 | 2026-12-01 |
+| A2-12 | `DeviceRules` | done | TBD | 同一脚本的规则步骤：名称 1–32 rune/控制字符/合法 UTF-8、`did` 8–64 位小写十六进制、`sanitizeName` 去控制字符与 32 字截断、`stripIPTails`+`WithIPTail`（含 IPv6 不加尾段、非 ASCII 数字）、`PeerIP`、8 种头像色 | 2026-12-01 |
 | A2-13 | `ChatRoom` + WS 集成 | pending | — | 事件序列与 fixtures 一致 | — |
 | A2-14 | `AppConfig` | pending | — | 默认值与非法值归一对齐 PC | — |
 | A2-15 | `NetInfo` | pending | — | 接口优先级与排除表生效 | — |
@@ -340,9 +340,29 @@
   处理：拆三层 —— ①`store/SqlSession.kt` 把「执行 / 查询 / 事务 / 关闭」抽成接口，生产实现只包一层 `SQLiteDatabase`（签名照 API 34）；②`tools/probe/kotlin-stub/android/{database/Cursor,database/sqlite/SQLiteDatabase}.kt` **只声明签名**（方法体抛 `UnsupportedOperationException`，不进 APK），让 `check-kotlin.ps1` 在没有 SDK 的机器上也能编译 `store/`；③`tools/probe/kotlin-sqlcheck/SqlCheck.kt` 用「录制会话」在内存模型上跑 `SqliteSchema.initialize` 与 `SqliteDownloadDb`，把每条 SQL 与查询结果写进 `out/a0/sqlsteps.txt`，再由 `tools/probe/pysql/sqlcheck.py`（本机 Python 3.12 自带 sqlite3 3.45）把同一批语句打到真库重放，两边终态快照必须逐行相同。口径要点：内存模型里的默认值必须写 `pragma_table_info` 的**原文**（`DEFAULT ''` 就是两个单引号）；`INTEGER PRIMARY KEY` 留空即自增 rowid，模型要自己算；`ALTER TABLE ADD COLUMN` 的存量行填的是**求值后**的默认值（`system` 而不是 `'system'`）。
   影响面：`A2-10`、`A2-11`、`A2-13`，以及以后所有动 `store/` 的任务。
 
+- **K-39 Kotlin 块注释会嵌套，注释里写 `/gate/*` 会吞掉后半份文件**
+  症状：`check-kotlin.ps1` 报 `error: unclosed comment`，行号指向文件末尾；肉眼看内容完全正常。
+  根因：Kotlin 的块注释可嵌套（与 Java 不同），KDoc 里出现的 `/gate/*` 中 `/` `*` 恰好又开了一层注释，文件尾部就多出一个未闭合的 `/*`。
+  处理：注释里描述前缀一律写 `/gate/`，不要写 `/gate/*`；这类错误只有真编译才能发现，改完注释也要跑 `scripts\check-kotlin.ps1`。
+  影响面：全部 Kotlin 源文件与文档注释（A2-11 首次编译即踩到）。
+
+- **K-40 `encoding/json` 解码进结构体的几条口径容易被自写解析器漏掉**
+  症状：手写 JSON 解码器与 Go 对同一批请求给出不同状态码，例如顶层 `null`、孤立代理转义、重复键。
+  根因：Go 的 `Decoder.Decode(&struct)` 对顶层 `null` 是「不赋值、不报错」；字段值为 `null` 同样保持零值；`"\ud800"` 这类孤立代理会换成 U+FFFD（成对代理才合并）；未知键跳过；第一个值之后的尾随内容不再读。多数手写解析器会把 `null` 当语法错误，或留下 Java 的孤立代理。
+  处理：`GateApi.GateScan` 按上述五条实现；对拍在 `gatecases.txt` 放了 `null`、`{"did":…,"did":null}`、`\ud83d\udcf1`、`\ud800` 与未知嵌套键，`check-gate.ps1` 逐行比对。A2-13 的 WS 消息若也要读 JSON，必须复用同一口径。
+  影响面：`A2-11`、`A2-13`、`A4-2`。
+
+- **K-41 门禁对拍：随机头像色只比区间，密码页只比「走了密码页」**
+  症状：设备快照与密码页响应逐字节比必失败。
+  根因：`RandomAvatarColor` 用 `crypto/rand`，两端取值不可能相同；密码页由 `webui.RenderGate` 用真实模板渲染，Kotlin 侧只注入了占位渲染器，HTML 不可能一致。
+  处理：`gogate`/`GateCheck` 把 `color` 0..7 归一化成 `auto`、`authorized_at` 归一化成 `TS`；密码页只比「200 + text/html + no-store + 确实走了渲染分支」，其余请求的实体逐字节比。Kotlin 侧用 `GateApi(devices, version, renderPage)` 注入渲染器（A2-16 再接真实 `IndexRenderer`），因此 A2-11 不依赖模板也能对拍。
+  影响面：`A2-11`、`A2-12`、`A2-16`。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-11 + A2-12 | ①`app/DeviceRules.kt`（`ValidName`/`ValidID`/`ValidTheme`/`RandomAvatarColor`/`SanitizeName`/`stripIPTails`/`WithIPTail`/`PeerIP` 逐函数移植；`unicode.IsDigit` 用 `Character.isDigit`、尾段长度按 UTF-8 字节、`TrimSpace` 按 Unicode White_Space）②`store/Devices.kt`（`DeviceRecord` + `DeviceRepository` 接口：allowedIds/register/info/setTheme/upsertName/upsertColor/delete，与 K-36 同一条抽象路子，探针用内存实现）③`store/SqliteDeviceStore.kt`（照 `git show 9b79629^:internal/storage/devices.go` 的 7 条语句；`changed()` 用 `SELECT changes()` 兑现 `RowsAffected`）④`store/MemoryDeviceStore.kt`（TreeMap + 自增 id）⑤`api/GateApi.kt`（`wrap`：`/gate/` 前缀永远可达、未设密码与 `/favicon.ico` 直通、已授权放行、整页 GET 改投密码页、其余 403；`serveApi` 的 405/400/403/500/404 与文案、SHA-256 hex + `MessageDigest.isEqual`、`check` 只读、`theme` 不补建、`syncAllowed` 读失败清缓存；`GateScan` 迷你 JSON 解码器；`gateJson` 键按字典序）⑥`net/HttpRequest.queryValues`（`r.URL.Query()[name]`，顺带把 `queryParam` 改成取第一个、无 `=` 值为空串、含 `;` 整对跳过）⑦`api/GoTime.nowRfc3339`；`store/LocalStore` 暴露 `devices` ⑧对拍链路 `tools/probe/gogate`（真实 `gate.Wrap` + bbolt + `httptest.Recorder`，`RemoteAddr` 可控）+ `tools/probe/kotlin-gatecheck` + `scripts/check-gate.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-gate.ps1` → `对拍通过：348 行完全一致`，exit=0。覆盖：规则 45 例（见状态看板 A2-12）与 HTTP 51 例：设密码/清密码两种状态；`/`+`Accept: text/html` 出密码页、`/chat/status` 403 文案、`/favicon.ico` 直通、未授权 header/query did 403；`check` 未登记回 `allowed:false`+`requiresPassword`、非法 did 400、GET 405、坏 JSON 400、顶层 `null`→400 设备标识无效；`unlock` 密码错 403 且不落库、正确密码登记并拼 `-1`、重复解锁保留首名；已授权后导航直达、多值 `?did=` 取末位、header 非法回落 query；`theme` 已授权 200、非法选项 400、未授权 403、无密码时未登记 403、落库后 200。设备快照逐 did 比 `id`/`name`/`theme`（`authorized_at` 归一化为 TS、随机色只比 0..7）。回归：`check-kotlin.ps1` 通过、`check-downloads.ps1` 328、`check-list.ps1` 134、`check-zipdl.ps1` 290、`check-upload.ps1` 208、`check-sql.ps1` 74 全部完全一致，`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-39（Kotlin 块注释嵌套）、K-40（`encoding/json` 解码口径）、K-41（门禁对拍的归一化）；下一步 A2-13
 
 - **2026-12-01 | A2-10 | ①`store/SqlSession.kt`（`SqlSession` 接口 + `AndroidSqlSession` + `openSqlite`：单连接、`busy_timeout=3000`、事务包 `beginTransaction/setTransactionSuccessful/endTransaction`）②`store/SqliteSchema.kt`（照 `git show 9b79629^:internal/storage/{sqlite,messages,devices}.go`：`messages`/`settings` 建表与 `user_version=1` 闸门、`retention` 1..10000 校验与裁剪、`allowed_devices` 的 `pragma_table_info` 逐列迁移（重建 id 主键 → `color` → `theme`）、新增 `download_kv`/`download_seq`（`WITHOUT ROWID`，十六进制键保证 `ORDER BY key` 等于 bbolt 字节序，值 Base64））③`store/SqliteDownloadDb.kt`（`DownloadDb`/`DownloadBucket` 的 SQLite 实现，Sequence 用 `UPDATE value=value+1` 后读回，不做缓存）④`store/LocalStore.kt`（开库→迁移→暴露 `downloads`，Phase 3 的服务持这一个实例）+ `store/StoreSchema.kt` 精简为只剩库文件名 ⑤离线编译替身 `tools/probe/kotlin-stub/android/{database/Cursor,database/sqlite/SQLiteDatabase}.kt`（签名照 API 34，方法体抛异常）⑥对拍链路 `tools/probe/kotlin-sqlcheck/SqlCheck.kt`（录制会话 + 内存表模型，5 次查询钩子里独立判断版本/保留条数）+ `tools/probe/pysql/sqlcheck.py`（真库复放）+ `scripts/check-sql.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-sql.ps1` → `python 复放完成：8 个场景，82 次查询与录制结果一致`、`对拍通过：74 行完全一致`，exit=0。覆盖：全新库（5 张表的列/类型/NOT NULL/默认值/主键/WITHOUT ROWID 全部与真库一致）、旧版 `did` 作主键的门禁表迁移（`did-a`/`did-b` 行保留、id 重排 1/2、`color=-1`、`theme=system`）、中间态补列（存量行同样拿到默认值）、`user_version=2` 报「数据库版本较新，请使用新版 Canyou」且库不动（V 仍为 2）、`retention=0` 报「聊天记录保留设置损坏」且一条不删（事务回滚）、5 条消息按 `retention=2` 裁成 id 4/5、二次打开幂等、下载记录 14 步（start/finish/preview 合并/aborted/retention/load/delete/append/clear）与 `MemoryDownloadDb` 逐步一致。回归：`check-kotlin.ps1` 通过、`check-downloads.ps1` `328 行完全一致`、`check-list.ps1` `134 行完全一致`、`check-zipdl.ps1` `290 行完全一致`、`check-upload.ps1` `208 行完全一致`、`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-38（Android API 替身 + 真库复放）；下一步 A2-11
 

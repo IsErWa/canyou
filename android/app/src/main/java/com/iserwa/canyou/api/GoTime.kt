@@ -37,14 +37,33 @@ object GoTime {
             text.append(digits)
         }
         val offset = zoned.offset.totalSeconds
+        appendOffset(text, offset)
+        return text.toString()
+    }
+
+    /**
+     * `time.Now().Format(time.RFC3339)`：整秒、无小数、零偏移写 `Z`，其余写 `±HH:MM`。
+     * `allowed_devices.authorized_at` 用的就是这个形态。
+     */
+    fun nowRfc3339(): String = rfc3339(System.currentTimeMillis())
+
+    /** 同 [nowRfc3339]，参数为毫秒时间戳 */
+    fun rfc3339(unixMillis: Long): String {
+        val zoned = Instant.ofEpochMilli(unixMillis).atZone(ZoneId.systemDefault())
+        val text = StringBuilder(25)
+        text.append(DATE_TIME.format(zoned))
+        appendOffset(text, zoned.offset.totalSeconds)
+        return text.toString()
+    }
+
+    private fun appendOffset(text: StringBuilder, offset: Int) {
         if (offset == 0) {
             text.append('Z')
-        } else {
-            val abs = if (offset < 0) -offset else offset
-            text.append(if (offset < 0) '-' else '+')
-            text.append(pad2(abs / 3600)).append(':').append(pad2(abs % 3600 / 60))
+            return
         }
-        return text.toString()
+        val abs = if (offset < 0) -offset else offset
+        text.append(if (offset < 0) '-' else '+')
+        text.append(pad2(abs / 3600)).append(':').append(pad2(abs % 3600 / 60))
     }
 
     private fun pad2(value: Int): String = if (value < 10) "0$value" else value.toString()

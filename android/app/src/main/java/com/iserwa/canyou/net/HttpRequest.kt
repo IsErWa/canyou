@@ -47,18 +47,27 @@ class HttpRequest internal constructor(
      * 探针里的 HttpLite 取的是最后一个，那是 A0-2 阶段的已知偏差（STATUS.md K-13）；
      * 真实 Go 服务端遇到 `?a=1&a=2` 会回 1，这里必须对齐。
      */
-    fun queryParam(name: String): String? {
+    fun queryParam(name: String): String? = queryValues(name).firstOrNull()
+
+    /**
+     * 取同名查询参数的全部值（按出现顺序），对应 Go 的 `r.URL.Query()[name]`。
+     * 门禁用它的「从后往前取最后一个合法 did」。
+     *
+     * 与 `net/url.ParseQuery` 逐条对齐：没有 `=` 的键值对值是空串、含 `;` 的整对跳过
+     * （Go 1.17 起 `;` 不再是分隔符）、转义非法的整对跳过而不是整体失败。
+     */
+    fun queryValues(name: String): List<String> {
         val q = target.indexOf('?')
-        if (q < 0) return null
+        if (q < 0) return emptyList()
+        val values = ArrayList<String>(2)
         for (pair in target.substring(q + 1).split("&")) {
+            if (pair.isEmpty() || pair.contains(';')) continue
             val eq = pair.indexOf('=')
-            if (eq <= 0) continue
-            // Go 的 ParseQuery 遇到转义非法的键值对是整对跳过，不是整体失败
-            val key = strictDecode(pair.substring(0, eq)) ?: continue
+            val key = strictDecode(if (eq < 0) pair else pair.substring(0, eq)) ?: continue
             if (key != name) continue
-            return strictDecode(pair.substring(eq + 1)) ?: continue
+            values.add(strictDecode(if (eq < 0) "" else pair.substring(eq + 1)) ?: continue)
         }
-        return null
+        return values
     }
 
     /** 未解码的路径部分，Go 的 `r.URL.EscapedPath()` 的常见形态 */
