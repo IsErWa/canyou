@@ -1,0 +1,348 @@
+=== 00 rule validname
+value true
+=== 01 rule validname
+value false
+=== 02 rule validname
+value true
+=== 03 rule validname
+value false
+=== 04 rule validname
+value false
+=== 05 rule validname
+value true
+=== 06 rule validname
+value true
+=== 07 rule validname
+value false
+=== 08 rule validname
+value true
+=== 09 rule validid
+value true
+=== 10 rule validid
+value false
+=== 11 rule validid
+value true
+=== 12 rule validid
+value false
+=== 13 rule validid
+value false
+=== 14 rule validid
+value false
+=== 15 rule validid
+value false
+=== 16 rule validtheme
+value true
+=== 17 rule validtheme
+value true
+=== 18 rule validtheme
+value true
+=== 19 rule validtheme
+value false
+=== 20 rule validtheme
+value false
+=== 21 rule validtheme
+value false
+=== 22 rule sanitize
+value YWI=
+=== 23 rule sanitize
+value 5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL
+=== 24 rule sanitize
+value aGVsbG8=
+=== 25 rule sanitize
+value aGk=
+=== 26 rule sanitize
+value eA==
+=== 27 rule sanitize
+value YWFhYWFhYWFhYWFhYWFhYWFhYWE=
+=== 28 rule sanitize
+value 
+=== 29 rule withiptail
+value 55S16ISRLTc2
+=== 30 rule withiptail
+value 55S16ISRLTc3
+=== 31 rule withiptail
+value 55S16ISRLTEyMzQtNw==
+=== 32 rule withiptail
+value 55S16ISR
+=== 33 rule withiptail
+value 55S16ISR
+=== 34 rule withiptail
+value 55S16ISRLTI1Ng==
+=== 35 rule withiptail
+value 6K6+5aSHLTE=
+=== 36 rule withiptail
+value 5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWLLTU=
+=== 37 rule withiptail
+value 55S16ISRLTk=
+=== 38 rule withiptail
+value 55S16ISR
+=== 39 rule peerip
+value MS4yLjMuNA==
+=== 40 rule peerip
+value Ojox
+=== 41 rule peerip
+value bm9ob3N0
+=== 42 rule peerip
+value 
+=== 43 rule peerip
+value YTpiOmM=
+=== 44 rule randomcolor
+value auto
+=== 45 pwd MTIzNA==
+=== 46 dump 0123456789abcdef0123,fedcba9876543210fedc
+allowed -
+row 0123456789abcdef0123 -
+row fedcba9876543210fedc -
+=== 47 req GET /
+status 200
+ct text/html; charset=utf-8
+cc no-store
+body PAGE
+next 0
+=== 48 req GET /chat/status
+status 403
+ct text/plain; charset=utf-8
+cc -
+body 6K+l6K6+5aSH5bCa5pyq6YCa6L+H6K6/6Zeu6aqM6K+BCg==
+next 0
+=== 49 req GET /favicon.ico
+status 200
+ct text/plain; charset=utf-8
+cc -
+body bmV4dA==
+next 1
+=== 50 req GET /file.txt?did=0123456789abcdef0123
+status 403
+ct text/plain; charset=utf-8
+cc -
+body 6K+l6K6+5aSH5bCa5pyq6YCa6L+H6K6/6Zeu6aqM6K+BCg==
+next 0
+=== 51 req GET /file.txt
+status 403
+ct text/plain; charset=utf-8
+cc -
+body 6K+l6K6+5aSH5bCa5pyq6YCa6L+H6K6/6Zeu6aqM6K+BCg==
+next 0
+=== 52 req POST /gate/check
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwib2siOmZhbHNlLCJyZXF1aXJlc1Bhc3N3b3JkIjp0cnVlfQo=
+next 0
+=== 53 req POST /gate/check
+status 400
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwibWVzc2FnZSI6IuiuvuWkh+agh+ivhuaXoOaViO+8jOivt+WIt+aWsOmhtemdoumHjeivlSIsIm9rIjpmYWxzZX0K
+next 0
+=== 54 req GET /gate/check
+status 405
+ct text/plain; charset=utf-8
+cc -
+body 5pa55rOV5LiN5YWB6K64Cg==
+next 0
+=== 55 req POST /gate/check
+status 400
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwibWVzc2FnZSI6Iuivt+axguagvOW8j+mUmeivryIsIm9rIjpmYWxzZX0K
+next 0
+=== 56 req POST /gate/check
+status 400
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwibWVzc2FnZSI6IuiuvuWkh+agh+ivhuaXoOaViO+8jOivt+WIt+aWsOmhtemdoumHjeivlSIsIm9rIjpmYWxzZX0K
+next 0
+=== 57 req POST /gate/unlock
+status 403
+ct application/json; charset=utf-8
+cc no-store
+body eyJtZXNzYWdlIjoi5a+G56CB6ZSZ6K+v77yM6K+36YeN6K+VIiwib2siOmZhbHNlfQo=
+next 0
+=== 58 dump 0123456789abcdef0123
+allowed -
+row 0123456789abcdef0123 -
+=== 59 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsImlkIjoxLCJuYW1lIjoi5bCP5piO55qE5omL5py6LTEiLCJvayI6dHJ1ZSwidGhlbWUiOiJzeXN0ZW0ifQo=
+next 0
+=== 60 dump 0123456789abcdef0123,fedcba9876543210fedc
+allowed 0123456789abcdef0123
+row 0123456789abcdef0123 id=1 name=5bCP5piO55qE5omL5py6LTE= theme=system color=auto auth=TS
+row fedcba9876543210fedc -
+=== 61 req GET /?did=0123456789abcdef0123
+status 200
+ct text/plain; charset=utf-8
+cc -
+body bmV4dA==
+next 1
+=== 62 req GET /x
+status 200
+ct text/plain; charset=utf-8
+cc -
+body bmV4dA==
+next 1
+=== 63 req GET /x?did=ffffffffffffffffffffffff&did=0123456789abcdef0123
+status 200
+ct text/plain; charset=utf-8
+cc -
+body bmV4dA==
+next 1
+=== 64 req GET /x?did=ffffffffffffffffffffffff
+status 200
+ct text/html; charset=utf-8
+cc no-store
+body PAGE
+next 0
+=== 65 req GET /x?did=0123456789abcdef0123
+status 200
+ct text/plain; charset=utf-8
+cc -
+body bmV4dA==
+next 1
+=== 66 req POST /gate/check
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsImlkIjoxLCJuYW1lIjoi5bCP5piO55qE5omL5py6LTEiLCJvayI6dHJ1ZSwidGhlbWUiOiJzeXN0ZW0ifQo=
+next 0
+=== 67 req POST /gate/check
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwib2siOmZhbHNlLCJyZXF1aXJlc1Bhc3N3b3JkIjp0cnVlfQo=
+next 0
+=== 68 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiJmZWRjYmE5ODc2NTQzMjEwZmVkYyIsImlkIjoyLCJuYW1lIjoi55S16KeGLTciLCJvayI6dHJ1ZSwidGhlbWUiOiJzeXN0ZW0ifQo=
+next 0
+=== 69 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiIwMDExMjIzMzQ0NTU2Njc3ODg5OSIsImlkIjozLCJuYW1lIjoi5bmz5p2/Iiwib2siOnRydWUsInRoZW1lIjoic3lzdGVtIn0K
+next 0
+=== 70 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsImlkIjoxLCJuYW1lIjoi5bCP5piO55qE5omL5py6LTEiLCJvayI6dHJ1ZSwidGhlbWUiOiJzeXN0ZW0ifQo=
+next 0
+=== 71 dump 0123456789abcdef0123,fedcba9876543210fedc,00112233445566778899
+allowed 00112233445566778899,0123456789abcdef0123,fedcba9876543210fedc
+row 0123456789abcdef0123 id=1 name=5bCP5piO55qE5omL5py6LTE= theme=system color=auto auth=TS
+row fedcba9876543210fedc id=2 name=55S16KeGLTc= theme=system color=auto auth=TS
+row 00112233445566778899 id=3 name=5bmz5p2/ theme=system color=auto auth=TS
+=== 72 req POST /gate/theme
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJvayI6dHJ1ZSwidGhlbWUiOiJkYXJrIn0K
+next 0
+=== 73 req POST /gate/check
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsImlkIjoxLCJuYW1lIjoi5bCP5piO55qE5omL5py6LTEiLCJvayI6dHJ1ZSwidGhlbWUiOiJkYXJrIn0K
+next 0
+=== 74 dump 0123456789abcdef0123
+allowed 00112233445566778899,0123456789abcdef0123,fedcba9876543210fedc
+row 0123456789abcdef0123 id=1 name=5bCP5piO55qE5omL5py6LTE= theme=dark color=auto auth=TS
+=== 75 req POST /gate/theme
+status 400
+ct application/json; charset=utf-8
+cc no-store
+body eyJtZXNzYWdlIjoi6K6+5aSH5qCH6K+G5oiW5Li76aKY6YCJ6aG55peg5pWIIiwib2siOmZhbHNlfQo=
+next 0
+=== 76 req POST /gate/theme
+status 403
+ct application/json; charset=utf-8
+cc no-store
+body eyJtZXNzYWdlIjoi6K+l6K6+5aSH5bCa5pyq6YCa6L+H6K6/6Zeu6aqM6K+BIiwib2siOmZhbHNlfQo=
+next 0
+=== 77 req POST /gate/theme
+status 400
+ct application/json; charset=utf-8
+cc no-store
+body eyJtZXNzYWdlIjoi6K6+5aSH5qCH6K+G5oiW5Li76aKY6YCJ6aG55peg5pWIIiwib2siOmZhbHNlfQo=
+next 0
+=== 78 req POST /gate/nope
+status 404
+ct text/plain; charset=utf-8
+cc no-store
+body 5pyq5om+5YiwCg==
+next 0
+=== 79 req GET /
+status 403
+ct text/plain; charset=utf-8
+cc -
+body 6K+l6K6+5aSH5bCa5pyq6YCa6L+H6K6/6Zeu6aqM6K+BCg==
+next 0
+=== 80 pwd 
+=== 81 req GET /file.txt
+status 200
+ct text/plain; charset=utf-8
+cc -
+body bmV4dA==
+next 1
+=== 82 req POST /gate/theme
+status 403
+ct application/json; charset=utf-8
+cc no-store
+body eyJtZXNzYWdlIjoi6K6+5aSH5pyq55m76K6w77yM6K+35Yi35paw6aG16Z2i6YeN5paw5o6I5p2DIiwib2siOmZhbHNlfQo=
+next 0
+=== 83 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiI5OTk5OTk5OTk5OTk5OTk5OTk5OTk5IiwiaWQiOjQsIm5hbWUiOiLml6fmiYvmnLotMSIsIm9rIjp0cnVlLCJ0aGVtZSI6InN5c3RlbSJ9Cg==
+next 0
+=== 84 req POST /gate/theme
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJvayI6dHJ1ZSwidGhlbWUiOiJsaWdodCJ9Cg==
+next 0
+=== 85 req POST /gate/check
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwib2siOmZhbHNlLCJyZXF1aXJlc1Bhc3N3b3JkIjpmYWxzZX0K
+next 0
+=== 86 req POST /gate/check
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjpmYWxzZSwib2siOmZhbHNlLCJyZXF1aXJlc1Bhc3N3b3JkIjpmYWxzZX0K
+next 0
+=== 87 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiJhYWFhYmJiYmNjY2NkZGRkZWVlZSIsImlkIjo1LCJuYW1lIjoiYWItMSIsIm9rIjp0cnVlLCJ0aGVtZSI6InN5c3RlbSJ9Cg==
+next 0
+=== 88 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiJiYmJiY2NjY2RkZGRlZWVlZmZmZiIsImlkIjo2LCJuYW1lIjoi8J+TsS0xIiwib2siOnRydWUsInRoZW1lIjoic3lzdGVtIn0K
+next 0
+=== 89 req POST /gate/unlock
+status 200
+ct application/json; charset=utf-8
+cc no-store
+body eyJhbGxvd2VkIjp0cnVlLCJkaWQiOiJjY2NjZGRkZGVlZWVmZmZmMDAwMCIsImlkIjo3LCJuYW1lIjoi77+9LTEiLCJvayI6dHJ1ZSwidGhlbWUiOiJzeXN0ZW0ifQo=
+next 0
+=== 90 dump 0123456789abcdef0123,fedcba9876543210fedc,00112233445566778899,aaaabbbbccccddddeeee,bbbbccccddddeeeeffff,ccccddddeeeeffff0000,9999999999999999999999
+allowed 00112233445566778899,0123456789abcdef0123,9999999999999999999999,aaaabbbbccccddddeeee,bbbbccccddddeeeeffff,ccccddddeeeeffff0000,fedcba9876543210fedc
+row 0123456789abcdef0123 id=1 name=5bCP5piO55qE5omL5py6LTE= theme=dark color=auto auth=TS
+row fedcba9876543210fedc id=2 name=55S16KeGLTc= theme=system color=auto auth=TS
+row 00112233445566778899 id=3 name=5bmz5p2/ theme=system color=auto auth=TS
+row aaaabbbbccccddddeeee id=5 name=YWItMQ== theme=system color=auto auth=TS
+row bbbbccccddddeeeeffff id=6 name=8J+TsS0x theme=system color=auto auth=TS
+row ccccddddeeeeffff0000 id=7 name=77+9LTE= theme=system color=auto auth=TS
+row 9999999999999999999999 id=4 name=5pen5omL5py6LTE= theme=light color=auto auth=TS

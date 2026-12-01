@@ -1,0 +1,31 @@
+# root=C:\Users\duzhou\git\WebShare\tools\probe\out\contractwork\ziproot
+single-file	POST	store	L3ppcA==	cGF0aHM9YS50eHQ=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+single-dir	POST	store	L3ppcA==	cGF0aHM9c3Vi	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+multi	POST	store	L3ppcA==	cGF0aHM9YS50eHQmcGF0aHM9c3ViJTJGZGVlcA==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+comma	POST	store	L3ppcA==	cGF0aHM9YS50eHQlMkNiaWcuYmlu	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+blank-pieces	POST	store	L3ppcA==	cGF0aHM9KyUyQythLnR4dCslMkMr	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+trailing-slash	POST	store	L3ppcA==	cGF0aHM9c3ViJTJG	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+base-sub	POST	store	L3ppcA==	YmFzZT1zdWImcGF0aHM9c3ViJTJGYi50eHQ=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+base-sub-deep	POST	store	L3ppcA==	YmFzZT1zdWImcGF0aHM9c3ViJTJGZGVlcA==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+base-nested	POST	store	L3ppcA==	YmFzZT1zdWIlMkZkZWVwJnBhdGhzPXN1YiUyRmRlZXAlMkZjLmJpbg==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+base-root	POST	store	L3ppcA==	YmFzZT0lMkYmcGF0aHM9YS50eHQ=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+empty-dir	POST	store	L3ppcA==	cGF0aHM9ei1lbXB0eQ==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+order	POST	store	L3ppcA==	cGF0aHM9b3JkZXI=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+root-mixed	POST	store	L3ppcA==	cGF0aHM9c3ViJnBhdGhzPW9yZGVyJnBhdGhzPWEudHh0JnBhdGhzPXplcm8uYmluJnBhdGhzPSVFNCVCOCVBRC50eHQmcGF0aHM9JUVGJUJEJTlFLnR4dCZwYXRocz0lRjAlOUYlOTglODAudHh0	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+missing	POST	store	L3ppcA==	cGF0aHM9bm9wZQ==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+no-paths	POST	store	L3ppcA==		MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+empty-paths-field	POST	store	L3ppcA==	cGF0aHM9	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+get	GET	store	L3ppcD9wYXRocz1hLnR4dA==		MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+outside-base	POST	store	L3ppcA==	YmFzZT1zdWImcGF0aHM9YS50eHQ=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+base-eq-target	POST	store	L3ppcA==	YmFzZT1zdWImcGF0aHM9c3Vi	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+base-is-parent	POST	store	L3ppcA==	YmFzZT1zdWIlMkZkZWVwJnBhdGhzPXN1Yg==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+dotdot-into-base	POST	store	L3ppcA==	YmFzZT1zdWImcGF0aHM9c3ViJTJGZGVlcCUyRi4uJTJGYi50eHQ=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+escape-outside	POST	store	L3ppcA==	cGF0aHM9Li4lMkYuLiUyRmV0YyUyRnBhc3N3ZA==	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+semicolon	POST	store	L3ppcA==	cGF0aHM9YS50eHQ7Yi50eHQ=	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+bad-escape	POST	store	L3ppcA==	cGF0aHM9JXp6	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+query-only	POST	store	L3ppcD9wYXRocz1hLnR4dA==		MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+did-query	POST	store	L3ppcD9kaWQ9MDEyMzQ1Njc4OWFiY2RlZjAxMjM=	cGF0aHM9YS50eHQ=	
+no-did	POST	store	L3ppcA==	cGF0aHM9YS50eHQ=	
+did-invalid	POST	store	L3ppcA==	cGF0aHM9YS50eHQ=	WFlaMTIz
+deflate	POST	deflate	L3ppcA==	cGF0aHM9c3Vi	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=
+deflate-multi	POST	deflate	L3ppcA==	cGF0aHM9YS50eHQmcGF0aHM9c3ViJnBhdGhzPW9yZGVy	MDEyMzQ1Njc4OWFiY2RlZjAxMjM=

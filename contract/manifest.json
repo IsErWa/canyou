@@ -1,0 +1,227 @@
+{
+    "note":  "由 scripts/record-contract.ps1 生成，不要手改；改 PC 行为后重录并同提交入库",
+    "recorded":  "2026-12-01",
+    "go":  "go version go1.26.2 windows/amd64",
+    "base":  "7f52d5f",
+    "reference_zip":  {
+                          "bytes":  1286808,
+                          "sha256":  "aa8ec0c830fe983ce1ad50d2432e0cc85c08d14d2e3d698461f15a992d4d6c81"
+                      },
+    "files":  [
+                  {
+                      "path":  "contract/chat/cases.txt",
+                      "bytes":  28338,
+                      "sha256":  "13f62c61fdb23eefdbbf5abad97de0dca7831a52a252b667bfbffa8d3dfa2702"
+                  },
+                  {
+                      "path":  "contract/chat/oracle.txt",
+                      "bytes":  47584,
+                      "sha256":  "fc679edf6e532411686f982c59c9898185da1a5dddc843d44386851b2b66e1c4"
+                  },
+                  {
+                      "path":  "contract/config/cases.txt",
+                      "bytes":  2485,
+                      "sha256":  "81988db204006472f12693ca3e7820050ddceb67827f828bb23703c673fd0125"
+                  },
+                  {
+                      "path":  "contract/config/oracle.txt",
+                      "bytes":  10036,
+                      "sha256":  "8252b5fe2c8e823ec253d4e7f5fefbf611df701188bcce6ee15070b3792fcc55"
+                  },
+                  {
+                      "path":  "contract/downloads/cases.txt",
+                      "bytes":  98143,
+                      "sha256":  "3f6973ba323b2a559880c6694585f8ed6cc9b0b0c3b499e3868c11fdf6435b8f"
+                  },
+                  {
+                      "path":  "contract/downloads/oracle.txt",
+                      "bytes":  9273,
+                      "sha256":  "fbfc562220f6953eb6c5013a4d4cd96dd5ac38e5617f9297fdede6edd434b534"
+                  },
+                  {
+                      "path":  "contract/gate/cases.txt",
+                      "bytes":  5510,
+                      "sha256":  "8283e9f4f16c03bb2e44112c96ddc572b40346e79622b0060d0b005fffa79199"
+                  },
+                  {
+                      "path":  "contract/gate/oracle.txt",
+                      "bytes":  10124,
+                      "sha256":  "ec682408d13ee1e05579c81e23ffc385d9c57bd631073e31d2e570d1c18bd200"
+                  },
+                  {
+                      "path":  "contract/list/cases.txt",
+                      "bytes":  951,
+                      "sha256":  "bb808191bc77ed293a3fc2a2e1ea17b8345aeba7f2f214e12544e18acb2214bb"
+                  },
+                  {
+                      "path":  "contract/list/oracle.txt",
+                      "bytes":  26727,
+                      "sha256":  "bb69f3f1d172c33fa935aa78a9aa22eee568ea27624265008ed83584562cc729"
+                  },
+                  {
+                      "path":  "contract/upload/cases.txt",
+                      "bytes":  8990,
+                      "sha256":  "eaaa97f035bce9242c38e7d7467006f292b93dc41a34918a020356883aa53fc4"
+                  },
+                  {
+                      "path":  "contract/upload/oracle.txt",
+                      "bytes":  5842,
+                      "sha256":  "7456838ff6f738330b41672af2d673e0fbba980499ccecfab0450e177270972a"
+                  },
+                  {
+                      "path":  "contract/webui/cases.txt",
+                      "bytes":  815,
+                      "sha256":  "619aa0f41c62cf1da8162182115e2ca8ac71d50c792fd0e0dd7ec01e529a1f8c"
+                  },
+                  {
+                      "path":  "contract/webui/html/1.html",
+                      "bytes":  141026,
+                      "sha256":  "c377890c4ee4df994054fa5dc716b87ebc632289aa2181ac71137be337bf8d83"
+                  },
+                  {
+                      "path":  "contract/webui/html/10.html",
+                      "bytes":  15899,
+                      "sha256":  "72cef68688cbdb04f1338ed91dc84a364fe91e1d919329e333f5e07924ca0822"
+                  },
+                  {
+                      "path":  "contract/webui/html/11.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/12.html",
+                      "bytes":  15899,
+                      "sha256":  "39357fd30e2ef52c6ea33f2ae6d73c5846f3535c9cc4e708ed4ce262a44d65c5"
+                  },
+                  {
+                      "path":  "contract/webui/html/13.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/14.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/15.html",
+                      "bytes":  15885,
+                      "sha256":  "cd9b29015a320caeb914a0781ae7fd87d421e61b9ad2c40e0689bbd7f0fab477"
+                  },
+                  {
+                      "path":  "contract/webui/html/16.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/17.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/18.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/19.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/2.html",
+                      "bytes":  86198,
+                      "sha256":  "406da40b5c2bc281a887f935ca31c86ab6e716930067ebf97792eb8356cd4714"
+                  },
+                  {
+                      "path":  "contract/webui/html/20.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/21.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/22.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/23.html",
+                      "bytes":  15887,
+                      "sha256":  "95bdb32c32107d57c444eff79e20ed0a1386d126c8f81e9be276c3a0bd1838be"
+                  },
+                  {
+                      "path":  "contract/webui/html/24.html",
+                      "bytes":  15892,
+                      "sha256":  "713898b7d46cc78f689adff46550f22887482ef2f09227931d6db47bb01dc048"
+                  },
+                  {
+                      "path":  "contract/webui/html/25.html",
+                      "bytes":  15913,
+                      "sha256":  "e1e70b0bfd7f858c9f748380fbbceff9fb506cf2c18267ca981608a2fd032e9c"
+                  },
+                  {
+                      "path":  "contract/webui/html/26.html",
+                      "bytes":  15919,
+                      "sha256":  "c813c6043152cd2537a6942fb07d62b47b5b2576d22e76cbf1946d52668f07d4"
+                  },
+                  {
+                      "path":  "contract/webui/html/3.html",
+                      "bytes":  94395,
+                      "sha256":  "b0e651b9fa8f76ed3eaad363a4633b74c7d915c8d1d2e18511155926133a5d18"
+                  },
+                  {
+                      "path":  "contract/webui/html/4.html",
+                      "bytes":  132829,
+                      "sha256":  "c4eec2bcff71e1454ea50c5a9276de21733ac0541c157ea2b9009b8185f34885"
+                  },
+                  {
+                      "path":  "contract/webui/html/5.html",
+                      "bytes":  141024,
+                      "sha256":  "52a8163a194b1bdfc1a095eef56c1a7305833b5c83b85b2277512c43c3fa3a5e"
+                  },
+                  {
+                      "path":  "contract/webui/html/6.html",
+                      "bytes":  141120,
+                      "sha256":  "c33a9bd4b087217272c411be45e01250077300689d194a5fb7be778ea7a72694"
+                  },
+                  {
+                      "path":  "contract/webui/html/7.html",
+                      "bytes":  141046,
+                      "sha256":  "1b88274941b7fcc82dfa44b7822b2ae78d9d97085dbc5ec9c37143cae46b7abb"
+                  },
+                  {
+                      "path":  "contract/webui/html/8.html",
+                      "bytes":  141000,
+                      "sha256":  "aae0228026af79be08d7e22d7881c1efd6cdacee43563bda1e692e7e81d050c3"
+                  },
+                  {
+                      "path":  "contract/webui/html/9.html",
+                      "bytes":  132843,
+                      "sha256":  "b73efd8c51ebb86bfd454f8ff7c47e1123a4912807d24e19d2c8e53926a66495"
+                  },
+                  {
+                      "path":  "contract/webui/oracle.txt",
+                      "bytes":  3214,
+                      "sha256":  "f42cf8ee888e09b7b838314f42b2e1dd8f2b31175aef157654ed03f839821b7d"
+                  },
+                  {
+                      "path":  "contract/zip/manifest.txt",
+                      "bytes":  392,
+                      "sha256":  "ce243421737678cb59e73538154447623495b6758db2ada65e68d4ba10d19d29"
+                  },
+                  {
+                      "path":  "contract/zipdl/cases.txt",
+                      "bytes":  2720,
+                      "sha256":  "ba4a2b25d8e997743493ca572d20f2076b1a5063fab48f9471a7a27018eaf6fe"
+                  },
+                  {
+                      "path":  "contract/zipdl/oracle.txt",
+                      "bytes":  11308,
+                      "sha256":  "21432752b2a586901865aefe093c9184b1e3cd558e1ffa1759a05a8697e13cef"
+                  }
+              ]
+}

@@ -1,0 +1,290 @@
+=== single-file
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: zip|Canyou-STAMP.zip (a.txt)|1|147|147|done|a.txt:5:2023-11-15T06:13:21+08:00
+=== single-dir
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 433
+x-content-type-options: -
+body-length: 433
+body-sha256: 40b6ec893394824931a96c8316d765c4566b781faec8b49398b5d1a728950574
+zip: sub/b.txt|0|3|1c9bea0a;sub/deep/c.bin|0|10|8edf4777;sub/e.txt|0|4|6c156477
+record: zip|Canyou-STAMP.zip (sub)|3|433|433|done|sub/b.txt:3:2023-11-15T06:13:30+08:00;sub/deep/c.bin:10:2023-11-15T06:13:32+08:00;sub/e.txt:4:2023-11-15T06:13:31+08:00
+=== multi
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 295
+x-content-type-options: -
+body-length: 295
+body-sha256: 13785017a77499c5a7850050b5e880f2c1dd0c252d8349f8e90e7a039f6ace2d
+zip: a.txt|0|5|42d1e778;sub/deep/c.bin|0|10|8edf4777
+record: zip|Canyou-STAMP.zip (打包 2 项)|2|295|295|done|a.txt:5:2023-11-15T06:13:21+08:00;sub/deep/c.bin:10:2023-11-15T06:13:32+08:00
+=== comma
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 1295
+x-content-type-options: -
+body-length: 1295
+body-sha256: 4104a225121df96a46b35de6999cc198280de0626e333f60de31c83423905a6d
+zip: a.txt|0|5|42d1e778;big.bin|0|1024|48d7f063
+record: zip|Canyou-STAMP.zip (打包 2 项)|2|1295|1295|done|a.txt:5:2023-11-15T06:13:21+08:00;big.bin:1024:2023-11-15T06:13:22+08:00
+=== blank-pieces
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: zip|Canyou-STAMP.zip (a.txt)|1|147|147|done|a.txt:5:2023-11-15T06:13:21+08:00
+=== trailing-slash
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 433
+x-content-type-options: -
+body-length: 433
+body-sha256: 40b6ec893394824931a96c8316d765c4566b781faec8b49398b5d1a728950574
+zip: sub/b.txt|0|3|1c9bea0a;sub/deep/c.bin|0|10|8edf4777;sub/e.txt|0|4|6c156477
+record: zip|Canyou-STAMP.zip (sub)|3|433|433|done|sub/b.txt:3:2023-11-15T06:13:30+08:00;sub/deep/c.bin:10:2023-11-15T06:13:32+08:00;sub/e.txt:4:2023-11-15T06:13:31+08:00
+=== base-sub
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 145
+x-content-type-options: -
+body-length: 145
+body-sha256: 997fe9da2d27b356e84ea11829ee2315ce49411a4fc911f76caccdb87760bc8d
+zip: b.txt|0|3|1c9bea0a
+record: zip|Canyou-STAMP.zip (b.txt)|1|145|145|done|b.txt:3:2023-11-15T06:13:30+08:00
+=== base-sub-deep
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 162
+x-content-type-options: -
+body-length: 162
+body-sha256: 089a12997a69b15b15e35a94119ef19134aabe7f13e2f4688219b95a30c43348
+zip: deep/c.bin|0|10|8edf4777
+record: zip|Canyou-STAMP.zip (deep)|1|162|162|done|deep/c.bin:10:2023-11-15T06:13:32+08:00
+=== base-nested
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 152
+x-content-type-options: -
+body-length: 152
+body-sha256: 381758c8cf7f0cdf43c1011678cacdd4e70224b9feb8317f52ce2cd6822c29b4
+zip: c.bin|0|10|8edf4777
+record: zip|Canyou-STAMP.zip (c.bin)|1|152|152|done|c.bin:10:2023-11-15T06:13:32+08:00
+=== base-root
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: zip|Canyou-STAMP.zip (a.txt)|1|147|147|done|a.txt:5:2023-11-15T06:13:21+08:00
+=== empty-dir
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 22
+x-content-type-options: -
+body-length: 22
+body-sha256: 8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85
+zip: 
+record: zip|Canyou-STAMP.zip (z-empty)|0|22|22|done|
+=== order
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 319
+x-content-type-options: -
+body-length: 319
+body-sha256: 8cea4fe41d0f2111dddaaaca8b818945f15818ffed2b1acc3030587e7d73422c
+zip: order/～.txt|0|11|42332d5b;order/😀.txt|0|12|7027add2
+record: zip|Canyou-STAMP.zip (order)|2|319|319|done|order/～.txt:11:2023-11-15T06:13:40+08:00;order/😀.txt:12:2023-11-15T06:13:41+08:00
+=== root-mixed
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 1378
+x-content-type-options: -
+body-length: 1378
+body-sha256: c29b7810e4773b019e1663a6b1576dbe004b6210e6f66b83ecf075d8bfe11b34
+zip: sub/b.txt|0|3|1c9bea0a;sub/deep/c.bin|0|10|8edf4777;sub/e.txt|0|4|6c156477;order/～.txt|0|11|42332d5b;order/😀.txt|0|12|7027add2;a.txt|0|5|42d1e778;zero.bin|0|0|00000000;中.txt|0|6|d2403e6a;～.txt|0|8|a69254c9;😀.txt|0|9|6ec2fec3
+record: zip|Canyou-STAMP.zip (打包 7 项)|10|1378|1378|done|sub/b.txt:3:2023-11-15T06:13:30+08:00;sub/deep/c.bin:10:2023-11-15T06:13:32+08:00;sub/e.txt:4:2023-11-15T06:13:31+08:00;order/～.txt:11:2023-11-15T06:13:40+08:00;order/😀.txt:12:2023-11-15T06:13:41+08:00;a.txt:5:2023-11-15T06:13:21+08:00;zero.bin:0:2023-11-15T06:13:23+08:00;中.txt:6:2023-11-15T06:13:24+08:00;～.txt:8:2023-11-15T06:13:25+08:00;😀.txt:9:2023-11-15T06:13:26+08:00
+=== missing
+status: 404
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 16
+x-content-type-options: nosniff
+body-length: 16
+body-sha256: 110061b13dbd48bfeaab5dabeb0744db4f14027e9d9696952e1fe21eccdb56dc
+record: none
+=== no-paths
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 22
+x-content-type-options: nosniff
+body-length: 22
+body-sha256: 58d94ee37e04eba37ed676f28ee7589ca4b3352658fe2dfd4f486e3b6c6ad9df
+record: none
+=== empty-paths-field
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 22
+x-content-type-options: nosniff
+body-length: 22
+body-sha256: 58d94ee37e04eba37ed676f28ee7589ca4b3352658fe2dfd4f486e3b6c6ad9df
+record: none
+=== get
+status: 405
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 27
+x-content-type-options: nosniff
+body-length: 27
+body-sha256: 8efa8e342885524e7fbd36cfe1a0b3ea47bf3d1dc313e97f5b240aae2a569c44
+record: none
+=== outside-base
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 13
+x-content-type-options: nosniff
+body-length: 13
+body-sha256: 1c9b338962b74e7c1baf48eece13d9d8fadc912e1bb57fed4afdb66f0b4d72ab
+record: none
+=== base-eq-target
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 13
+x-content-type-options: nosniff
+body-length: 13
+body-sha256: 1c9b338962b74e7c1baf48eece13d9d8fadc912e1bb57fed4afdb66f0b4d72ab
+record: none
+=== base-is-parent
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 13
+x-content-type-options: nosniff
+body-length: 13
+body-sha256: 1c9b338962b74e7c1baf48eece13d9d8fadc912e1bb57fed4afdb66f0b4d72ab
+record: none
+=== dotdot-into-base
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 145
+x-content-type-options: -
+body-length: 145
+body-sha256: 997fe9da2d27b356e84ea11829ee2315ce49411a4fc911f76caccdb87760bc8d
+zip: b.txt|0|3|1c9bea0a
+record: zip|Canyou-STAMP.zip (b.txt)|1|145|145|done|b.txt:3:2023-11-15T06:13:30+08:00
+=== escape-outside
+status: 404
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 16
+x-content-type-options: nosniff
+body-length: 16
+body-sha256: 110061b13dbd48bfeaab5dabeb0744db4f14027e9d9696952e1fe21eccdb56dc
+record: none
+=== semicolon
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 25
+x-content-type-options: nosniff
+body-length: 25
+body-sha256: ab095d07defb8a4ebedf3a7f03baa5e2938ebe5cc6500ad43cf232452a99153e
+record: none
+=== bad-escape
+status: 400
+content-type: text/plain; charset=utf-8
+content-disposition: -
+content-length: 25
+x-content-type-options: nosniff
+body-length: 25
+body-sha256: ab095d07defb8a4ebedf3a7f03baa5e2938ebe5cc6500ad43cf232452a99153e
+record: none
+=== query-only
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: zip|Canyou-STAMP.zip (a.txt)|1|147|147|done|a.txt:5:2023-11-15T06:13:21+08:00
+=== did-query
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: zip|Canyou-STAMP.zip (a.txt)|1|147|147|done|a.txt:5:2023-11-15T06:13:21+08:00
+=== no-did
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: none
+=== did-invalid
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: 147
+x-content-type-options: -
+body-length: 147
+body-sha256: ffacffb3fda879f93a3d3e088f5f46424f8e21b1bdd452c4e014effe8d9189f7
+zip: a.txt|0|5|42d1e778
+record: none
+=== deflate
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: -
+x-content-type-options: -
+body-length: -
+body-sha256: -
+zip: sub/b.txt|8|3|1c9bea0a;sub/deep/c.bin|8|10|8edf4777;sub/e.txt|8|4|6c156477
+record: zip|Canyou-STAMP.zip (sub)|3|0|-|done|sub/b.txt:3:2023-11-15T06:13:30+08:00;sub/deep/c.bin:10:2023-11-15T06:13:32+08:00;sub/e.txt:4:2023-11-15T06:13:31+08:00
+=== deflate-multi
+status: 200
+content-type: application/octet-stream
+content-disposition: attachment; filename="Canyou-STAMP.zip"
+content-length: -
+x-content-type-options: -
+body-length: -
+body-sha256: -
+zip: a.txt|8|5|42d1e778;sub/b.txt|8|3|1c9bea0a;sub/deep/c.bin|8|10|8edf4777;sub/e.txt|8|4|6c156477;order/～.txt|8|11|42332d5b;order/😀.txt|8|12|7027add2
+record: zip|Canyou-STAMP.zip (打包 3 项)|6|0|-|done|a.txt:5:2023-11-15T06:13:21+08:00;sub/b.txt:3:2023-11-15T06:13:30+08:00;sub/deep/c.bin:10:2023-11-15T06:13:32+08:00;sub/e.txt:4:2023-11-15T06:13:31+08:00;order/～.txt:11:2023-11-15T06:13:40+08:00;order/😀.txt:12:2023-11-15T06:13:41+08:00

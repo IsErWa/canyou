@@ -7,3 +7,6 @@
 # 构建脚本与批处理保持 CRLF
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# 契约夹具是逐字节比对的（scripts/check-contract.ps1）：两端都必须检出 LF，不能被 autocrlf 改字节
+contract/** text eol=lf

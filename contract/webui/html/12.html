@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" id="themeColor" content="#f4f6fa">
+<title>Canyou · 访问验证</title>
+<script>
+(function(){
+  var system=window.matchMedia('(prefers-color-scheme: dark)');
+  var mode='system', confirmed='system', loaded=false, saving=false, note='', failed=false;
+  function valid(value){return value==='dark'||value==='light'||value==='system';}
+  function cacheKey(){
+    try{var did=window.CANYOU_DID||localStorage.getItem('canyou.device.id')||'';return /^[0-9a-f]{8,64}$/.test(did)?'canyou.theme.'+did:'';}catch(e){return '';}
+  }
+  try{var key=cacheKey(), cached=key&&localStorage.getItem(key);if(valid(cached))mode=confirmed=cached;}catch(e){}
+  function cache(){try{var key=cacheKey();if(key)localStorage.setItem(key,confirmed);}catch(e){}}
+  function render(){
+    var actual=mode==='system'?(system.matches?'dark':'light'):mode;
+    document.documentElement.setAttribute('data-theme',actual);
+    document.documentElement.style.colorScheme=actual;
+    var meta=document.getElementById('themeColor');if(meta)meta.content=actual==='dark'?'#10141d':'#f4f6fa';
+    var group=document.getElementById('themeOptions');
+    if(group){group.disabled=!loaded||saving;group.querySelectorAll('input').forEach(function(input){input.checked=input.value===mode;});}
+    var status=document.getElementById('themeStatus');
+    if(status){status.textContent=note||(!loaded?'正在读取主题…':(mode==='system'?'当前跟随系统'+(actual==='dark'?'深色':'浅色')+'模式':'仅对本设备生效'));status.classList.toggle('bad',failed);}
+  }
+  function accept(value){mode=confirmed=valid(value)?value:'system';cache();render();}
+  function request(path,body){
+    var controller=new AbortController(), timer=setTimeout(function(){controller.abort();},10000);
+    return Promise.resolve().then(function(){
+      return fetch(path,{method:'post',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json','X-Device-ID':window.CANYOU_DID||''},body:JSON.stringify(body)});
+    }).then(function(r){return r.json().then(function(data){if(!r.ok||(!data.ok&&!(path==='/gate/check'&&data.allowed===false)))throw new Error(data.message||'请求失败');return data;});})
+      .finally(function(){clearTimeout(timer);});
+  }
+  function save(next){
+    if(!loaded||saving||!valid(next)||next===confirmed)return;
+    var trigger=document.activeElement;
+    mode=next;saving=true;failed=false;note='保存中…';render();
+    request('/gate/theme',{did:window.CANYOU_DID||'',theme:next,name:window.canyouDeviceType?canyouDeviceType():''})
+      .then(function(data){if(data.theme!==next)throw new Error('服务器返回了不同的主题');confirmed=mode=next;cache();note='已保存，仅对本设备生效';})
+      .catch(function(){mode=confirmed;failed=true;note='主题保存失败，已恢复原设置，请重新选择重试';})
+      .finally(function(){
+        saving=false;render();
+        if(trigger && trigger.name==='theme' && trigger.getClientRects().length && document.activeElement===document.body)trigger.focus({preventScroll:true});
+      });
+  }
+  window.canyouTheme={accept:accept,request:request,save:save,render:render,ready:function(ok){loaded=true;if(!ok){failed=true;note='主题读取失败，暂用本地或系统设置';}render();}};
+  system.addEventListener('change',function(){if(mode==='system')render();});
+  render();
+})();
+</script>
+<style>
+:root{
+  color-scheme:light;--bg:#f4f6fa;--card:#fff;--text:#202b3d;--muted:#657389;
+  --border:#e2e7ef;--accent:#4263eb;--accent-ink:#fff;--accent-soft:#edf1ff;
+  --ok:#15804b;--bad:#ce3546;--shadow:0 2px 6px rgba(24,39,75,.03);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){
+color-scheme:dark;--bg:#10141d;--card:#191f2c;--text:#e7ecf5;--muted:#a0adc2;
+--border:#2b3548;--accent:#91a7ff;--accent-ink:#121a32;--accent-soft:#263251;
+--ok:#6ed9a0;--bad:#ff8b96;--shadow:none;
+ }}
+:root[data-theme="dark"]{
+color-scheme:dark;--bg:#10141d;--card:#191f2c;--text:#e7ecf5;--muted:#a0adc2;
+--border:#2b3548;--accent:#91a7ff;--accent-ink:#121a32;--accent-soft:#263251;
+--ok:#6ed9a0;--bad:#ff8b96;--shadow:none;
+ }
+
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.box{width:min(420px,100%);background:var(--card);border:1px solid var(--border);border-radius:12px;
+  box-shadow:var(--shadow);padding:32px;text-align:center}
+.ic{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 20px;border-radius:16px;background:var(--accent-soft);color:var(--accent)}
+.icon{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.brand{font-size:13px;color:var(--muted);margin:0 0 8px}
+h1{font-size:21px;letter-spacing:-.5px;margin:0 0 8px;font-weight:700}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 18px;overflow-wrap:anywhere}
+.note{display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:var(--muted);padding:10px 12px;border:1px dashed var(--border);border-radius:12px}
+.note[hidden]{display:none}
+.gate-spinner{width:18px;height:18px;flex:none;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:gate-spin .8s linear infinite}
+@keyframes gate-spin{to{transform:rotate(360deg)}}
+form{display:flex;flex-direction:column;gap:10px}
+form[hidden]{display:none}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:16px;width:100%;min-height:48px}
+label{font-size:13px;text-align:left;color:var(--muted)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+button{appearance:none;border:0;border-radius:8px;min-height:48px;padding:12px 22px;font-size:14px;font-weight:650;cursor:pointer;
+  background:var(--accent);color:var(--accent-ink);transition:.15s;font-family:inherit}
+button:hover{filter:brightness(1.06)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.err{font-size:12.5px;color:var(--bad)}
+.err[hidden]{display:none}
+@media(max-width:767px){.box{padding:28px 20px}body{padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<script>
+(function(){
+  // 设备唯一标识：进页面先读 localStorage，有合法值直接沿用；没有就现算指纹并缓存回 localStorage。
+  // 落盘后身份不再受系统/浏览器更新导致的指纹漂移影响；存储被禁时退回每次现算。
+  // 非安全上下文（http://IP）没有 crypto.subtle，改用双种子 cyrb53 拼 26 位 hex。
+  var fpCache='';
+  function gpuInfo(){
+    try{
+      var c=document.createElement('canvas'); var gl=c.getContext('webgl')||c.getContext('experimental-webgl');
+      if(!gl) return 'na';
+      var ext=gl.getExtension('WEBGL_debug_renderer_info');
+      var v=gl.getParameter(gl.VERSION)+'|'+(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+      // 用完主动归还上下文，避免 iOS 累计创建超限后 getContext 返回 null。
+      var lose=gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
+      return v;
+    }catch(e){ return 'na'; }
+  }
+  function cyrb53(str,seed){ var h1=0xdeadbeef^seed,h2=0x41c6ce57^seed; for(var i=0;i<str.length;i++){ var ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); } h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); return 4294967296*(31&(h2^h1>>>16))+(h1^h2>>>16)>>>0; }
+  function deviceFP(){
+    if(fpCache) return fpCache;
+    var saved='';
+    try{ saved=localStorage.getItem('canyou.device.id')||''; }catch(e){}
+    if(/^[0-9a-f]{8,64}$/.test(saved)){ fpCache=saved; return fpCache; }
+    try{
+      var tz='na'; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){}
+      var parts=[navigator.userAgent,screen.width+'x'+screen.height+'x'+screen.colorDepth,window.devicePixelRatio||1,
+        navigator.language,tz,navigator.hardwareConcurrency||'na',navigator.deviceMemory||'na',
+        navigator.maxTouchPoints||0,navigator.platform||'na',gpuInfo()];
+      var s=parts.join('|');
+      fpCache=cyrb53(s,1).toString(16).padStart(13,'0')+cyrb53(s,2).toString(16).padStart(13,'0');
+      try{ localStorage.setItem('canyou.device.id',fpCache); }catch(e){}
+    }catch(e){ fpCache=''; }
+    return fpCache;
+  }
+  window.CANYOU_DID=deviceFP();
+  // 设备类型：按 UA 推断短标签，门禁解锁时随 did 一并上报，服务端拼 IP 尾段生成登记名（如 Windows-38）。
+  // 只报类型不报昵称：昵称落库会被再次拼尾缀，名字会叠成"电脑-76-76-76"；权威名由后端下发、前端仅缓存展示
+  window.canyouDeviceType=function(){
+    var ua=navigator.userAgent;
+    if(/Android/.test(ua)) return 'Android';
+    if(/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+    if(/Windows/.test(ua)) return 'Windows';
+    if(/Macintosh|Mac OS/.test(ua)) return 'Mac';
+    if(/Linux/.test(ua)) return 'Linux';
+    return '未知设备';
+  };
+  // 不能放 header 的场合（页面跳转、下载链接）退回 URL 参数：给同源内部相对链接拼上 did；
+  // 旧链接里残留的 did/id 必须先清掉再拼当前身份，否则失效旧值排在前面会永久卡住门禁识别
+  window.canyouWithDid=function(href,purpose){
+    if(!window.CANYOU_DID||typeof href!=='string'||href.charAt(0)!=='/'||href.charAt(1)==='/') return href;
+    var cy=(purpose==='download'||purpose==='preview')?purpose:'';
+    try{
+      var u=new URL(href,location.href);
+      u.searchParams.delete('did');
+      u.searchParams.delete('id');
+      u.searchParams.delete('cy');
+      u.searchParams.set('did',window.CANYOU_DID);
+      if(cy) u.searchParams.set('cy',cy);
+      return u.pathname+u.search+u.hash;
+    }catch(e){
+      if(href.indexOf('did=')!==-1) return href;
+      return href+(href.indexOf('?')===-1?'?':'&')+'did='+window.CANYOU_DID+(cy?('&cy='+cy):'');
+    }
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('a[href]'),function(a){
+    var href=a.getAttribute('href');
+    var patched=window.canyouWithDid(href);
+    if(patched!==href) a.setAttribute('href',patched);
+  });
+  // UI 状态持久化：刷新后还原工作区视图，存不了时退回默认行为即可
+  window.canyouUI=function(patch){
+    try{
+      var s={};
+      try{ s=JSON.parse(localStorage.getItem('canyou.ui.state'))||{}; }catch(e){}
+      if(typeof s!=='object'||Array.isArray(s))s={};
+      for(var k in patch){ s[k]=patch[k]; }
+      localStorage.setItem('canyou.ui.state',JSON.stringify(s));
+    }catch(e){}
+  };
+  window.canyouReadUI=function(){
+    try{var value=JSON.parse(localStorage.getItem('canyou.ui.state'));return value&&typeof value==='object'&&!Array.isArray(value) ? value : {};}catch(e){return {};}
+  };
+})();
+</script>
+
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true"><defs>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 9h18"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5Z M14 3v6h5 M8 13h8 M8 17h5"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5 M4 15v6h16v-6"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5 M4 17v4h16v-4"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-9 9H4l-2 2V11a9 9 0 0 1 19 0Z M7 10h10 M7 14h6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7 M3 12h18"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12 M18 6 6 18"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4 M16 4a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 5v2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4 M12 14v3"/></symbol>
+</defs></svg>
+
+<main class="box">
+  <div class="ic"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></div>
+  <p class="brand">Canyou 共享 · dev</p>
+  <h1>访问此共享需要密码</h1>
+  <p class="sub">本设备尚未被局域网内的 Canyou 授权</p>
+  <div class="note" id="gateNote" role="status" aria-live="polite" aria-atomic="true"><span class="gate-spinner" aria-hidden="true"></span><span>正在核验设备身份…</span></div>
+  <form id="gateForm" hidden>
+    <label for="gatePass">访问密码</label>
+    <input id="gatePass" type="password" placeholder="请输入访问密码" autocomplete="current-password">
+    <button type="submit" id="gateBtn">验证并进入</button>
+    <div class="err" id="gateError" role="alert" hidden></div>
+  </form>
+</main>
+<script type="application/json" id="gateInit">{"next":"/index.html#top"}</script>
+<script>
+(function(){
+  var did=window.CANYOU_DID||'';
+  var next=JSON.parse(document.getElementById('gateInit').textContent).next;
+  var note=document.getElementById('gateNote'), form=document.getElementById('gateForm');
+  var pass=document.getElementById('gatePass'), btn=document.getElementById('gateBtn'), err=document.getElementById('gateError');
+  function showError(message){ showForm(message); btn.disabled=false; }
+  function unlock(password){return window.canyouTheme.request('/gate/unlock',{did:did,password:password,name:window.canyouDeviceType?canyouDeviceType():''});}
+  function accept(data){if(!data.ok||!data.allowed)throw new Error('验证失败，请重试');window.canyouTheme.accept(data.theme);into();}
+  function showForm(tip){ if(form.hidden){ note.hidden=true; form.hidden=false; pass.focus(); } err.textContent=tip; err.hidden=!tip; }
+  // 带着当前 did 跳回原目标：canyouWithDid 会先清掉旧链接残留的 did，避免失效身份卡在参数首位死循环
+  function into(){ location.replace(window.canyouWithDid(next)); }
+  if(!did){ showForm('浏览器安全存储不可用，验证可能无法保持，仍可尝试密码'); return; }
+  window.canyouTheme.request('/gate/check',{did:did})
+    .then(function(data){
+      if(data.allowed){accept(data);return;}
+      if(data.requiresPassword===false)return unlock('').then(accept);
+      showForm('');
+    })
+    .catch(function(error){showError(error.message||'验证失败，请重试');});
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    btn.disabled=true; err.hidden=true;
+    unlock(pass.value).then(accept)
+      .catch(function(error){showError(error.message||'网络错误，请重试');});
+  });
+})();
+</script>
+</body>
+</html>

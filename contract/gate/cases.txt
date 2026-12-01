@@ -1,0 +1,91 @@
+rule	validname	5bCP5piO55qE5omL5py6
+rule	validname	
+rule	validname	IA==
+rule	validname	AA==
+rule	validname	fw==
+rule	validname	wqA=
+rule	validname	5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL
+rule	validname	5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL
+rule	validname	8J+TsQ==
+rule	validid	MDEyMzQ1Njc=
+rule	validid	MDEyMzQ1Ng==
+rule	validid	YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ==
+rule	validid	YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
+rule	validid	QUJDREVGMTI=
+rule	validid	MDEyMzQ1Nmc=
+rule	validid	
+rule	validtheme	ZGFyaw==
+rule	validtheme	bGlnaHQ=
+rule	validtheme	c3lzdGVt
+rule	validtheme	YXV0bw==
+rule	validtheme	RGFyaw==
+rule	validtheme	
+rule	sanitize	AWECYg==
+rule	sanitize	5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL
+rule	sanitize	ICBoZWxsbyAg
+rule	sanitize	wqBoaeOAgA==
+rule	sanitize	CQogeCAN
+rule	sanitize	YQFhAWEBYQFhAWEBYQFhAWEBYQFhAWEBYQFhAWEBYQFhAWEBYQFhAQ==
+rule	sanitize	
+rule	withiptail	55S16ISR	192.168.1.76:1234
+rule	withiptail	55S16ISRLTc2LTc2	192.168.1.77:1
+rule	withiptail	55S16ISRLTEyMzQ=	192.168.1.7:1
+rule	withiptail	55S16ISR	[::1]:80
+rule	withiptail	55S16ISR	nohost
+rule	withiptail	55S16ISR	10.0.0.256:1
+rule	withiptail	ICAg	127.0.0.1:1
+rule	withiptail	5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL5rWL	192.168.0.5:1
+rule	withiptail	55S16ISRLdmhLdmi	1.2.3.9:1
+rule	withiptail	55S16ISR	[::1]
+rule	peerip	1.2.3.4:5678
+rule	peerip	[::1]:80
+rule	peerip	nohost
+rule	peerip	:80
+rule	peerip	a:b:c
+rule	randomcolor
+pwd	MTIzNA==
+dump	0123456789abcdef0123,fedcba9876543210fedc
+req	GET	/	text/html	-	-	127.0.0.1:5678	
+req	GET	/chat/status	-	-	-	127.0.0.1:5678	
+req	GET	/favicon.ico	-	-	-	127.0.0.1:5678	
+req	GET	/file.txt?did=0123456789abcdef0123	-	-	-	127.0.0.1:5678	
+req	GET	/file.txt	-	-	0123456789abcdef0123	127.0.0.1:5678	
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyJ9
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiJ4eXoifQ==
+req	GET	/gate/check	-	-	-	127.0.0.1:5678	
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOg==
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	bnVsbA==
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsInBhc3N3b3JkIjoi6ZSZIiwibmFtZSI6IuWwj+aYjueahOaJi+acuiJ9
+dump	0123456789abcdef0123
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsInBhc3N3b3JkIjoiMTIzNCIsIm5hbWUiOiLlsI/mmI7nmoTmiYvmnLoifQ==
+dump	0123456789abcdef0123,fedcba9876543210fedc
+req	GET	/?did=0123456789abcdef0123	text/html	-	-	127.0.0.1:5678	
+req	GET	/x	-	-	0123456789abcdef0123	127.0.0.1:5678	
+req	GET	/x?did=ffffffffffffffffffffffff&did=0123456789abcdef0123	-	-	-	127.0.0.1:5678	
+req	GET	/x?did=ffffffffffffffffffffffff	text/html	-	-	127.0.0.1:5678	
+req	GET	/x?did=0123456789abcdef0123	-	-	XYZ123	127.0.0.1:5678	
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyJ9
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiJmZWRjYmE5ODc2NTQzMjEwZmVkYyJ9
+req	POST	/gate/unlock	-	-	-	10.0.0.7:5000	eyJkaWQiOiJmZWRjYmE5ODc2NTQzMjEwZmVkYyIsInBhc3N3b3JkIjoiMTIzNCIsIm5hbWUiOiLnlLXop4YtNzYtNzYifQ==
+req	POST	/gate/unlock	-	-	-	[::1]:5000	eyJkaWQiOiIwMDExMjIzMzQ0NTU2Njc3ODg5OSIsInBhc3N3b3JkIjoiMTIzNCIsIm5hbWUiOiLlubPmnb8ifQ==
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsInBhc3N3b3JkIjoiMTIzNCIsIm5hbWUiOiLkuIAiLCJuYW1lIjoi5LqMIn0=
+dump	0123456789abcdef0123,fedcba9876543210fedc,00112233445566778899
+req	POST	/gate/theme	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsInRoZW1lIjoiZGFyayJ9
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyJ9
+dump	0123456789abcdef0123
+req	POST	/gate/theme	-	-	-	127.0.0.1:5678	eyJkaWQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMyIsInRoZW1lIjoiYXV0byJ9
+req	POST	/gate/theme	-	-	-	127.0.0.1:5678	eyJkaWQiOiI5OTk5OTk5OTk5OTk5OTk5OTk5OTk5IiwidGhlbWUiOiJsaWdodCJ9
+req	POST	/gate/theme	-	-	-	127.0.0.1:5678	eyJkaWQiOiJYWVoiLCJ0aGVtZSI6ImxpZ2h0In0=
+req	POST	/gate/nope	-	-	-	127.0.0.1:5678	e30=
+req	GET	/	text/html	websocket	-	127.0.0.1:5678	
+pwd	
+req	GET	/file.txt	-	-	-	127.0.0.1:5678	
+req	POST	/gate/theme	-	-	-	127.0.0.1:5678	eyJkaWQiOiI5OTk5OTk5OTk5OTk5OTk5OTk5OTk5IiwidGhlbWUiOiJsaWdodCJ9
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiI5OTk5OTk5OTk5OTk5OTk5OTk5OTk5IiwibmFtZSI6IuaXp+aJi+acuiJ9
+req	POST	/gate/theme	-	-	-	127.0.0.1:5678	eyJkaWQiOiI5OTk5OTk5OTk5OTk5OTk5OTk5OTk5IiwidGhlbWUiOiJsaWdodCJ9
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiJhYWFhYmJiYmNjY2NkZGRkZWVlZSIsImV4dHJhIjpbMSwyLHsiYSI6dHJ1ZX1dLCJuYW1lIjpudWxsfQ==
+req	POST	/gate/check	-	-	-	127.0.0.1:5678	eyJkaWQiOiJhYWFhYmJiYmNjY2NkZGRkZWVlZSIsImRpZCI6bnVsbH0=
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiJhYWFhYmJiYmNjY2NkZGRkZWVlZSIsIm5hbWUiOiJhXHUwMDAxYiAgICJ9
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiJiYmJiY2NjY2RkZGRlZWVlZmZmZiIsIm5hbWUiOiJcdWQ4M2RcdWRjZjEifQ==
+req	POST	/gate/unlock	-	-	-	127.0.0.1:5678	eyJkaWQiOiJjY2NjZGRkZGVlZWVmZmZmMDAwMCIsIm5hbWUiOiJcdWQ4MDAifQ==
+dump	0123456789abcdef0123,fedcba9876543210fedc,00112233445566778899,aaaabbbbccccddddeeee,bbbbccccddddeeeeffff,ccccddddeeeeffff0000,9999999999999999999999

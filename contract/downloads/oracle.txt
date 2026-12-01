@@ -1,0 +1,328 @@
+=== 00 reset
+ok
+=== 01 dump
+active: 0
+retention: 0
+=== 02 begin
+handle: 0
+=== 03 write
+written: 5
+=== 04 complete
+declared: 5
+=== 05 dump
+active: 0
+retention: 0
+rec: 1|file|a.txt|1|5|5|TS|TS|done|a.txt:5:TS
+=== 06 begin
+handle: 1
+=== 07 write
+written: 1234
+=== 08 complete
+declared: 1234
+=== 09 begin
+handle: 2
+=== 10 write
+written: 321
+=== 11 complete
+declared: -
+=== 12 dump
+active: 0
+retention: 0
+rec: 3|zip|Canyou-20231114-221322.zip|1|0|321|TS|TS|done|sub/c.bin:10:TS
+rec: 2|zip|Canyou-20231114-221321.zip (打包 3 项)|3|1234|1234|TS|TS|done|a.txt:5:TS;b.txt:3:TS;sub/c.bin:10:TS
+rec: 1|file|a.txt|1|5|5|TS|TS|done|a.txt:5:TS
+=== 13 begin
+handle: 3
+=== 14 write
+written: 900
+=== 15 complete
+declared: 900
+=== 16 dump
+active: 0
+retention: 0
+rec: 4|preview|v.mp4|1|900|900|TS|TS|done|v.mp4:900:TS
+rec: 3|zip|Canyou-20231114-221322.zip|1|0|321|TS|TS|done|sub/c.bin:10:TS
+rec: 2|zip|Canyou-20231114-221321.zip (打包 3 项)|3|1234|1234|TS|TS|done|a.txt:5:TS;b.txt:3:TS;sub/c.bin:10:TS
+rec: 1|file|a.txt|1|5|5|TS|TS|done|a.txt:5:TS
+=== 17 begin
+handle: 4
+=== 18 write
+written: 900
+=== 19 complete
+declared: 900
+=== 20 dump
+active: 0
+retention: 0
+rec: 4|preview|v.mp4|2|1800|1800|TS|TS|done|v.mp4:900:TS
+rec: 3|zip|Canyou-20231114-221322.zip|1|0|321|TS|TS|done|sub/c.bin:10:TS
+rec: 2|zip|Canyou-20231114-221321.zip (打包 3 项)|3|1234|1234|TS|TS|done|a.txt:5:TS;b.txt:3:TS;sub/c.bin:10:TS
+rec: 1|file|a.txt|1|5|5|TS|TS|done|a.txt:5:TS
+=== 21 begin
+handle: 5
+=== 22 write
+written: 100
+=== 23 complete
+declared: 100
+=== 24 begin
+handle: 6
+=== 25 write
+written: 50
+=== 26 abort
+declared: 50
+=== 27 dump
+active: 0
+retention: 0
+rec: 7|preview|v.mp4|1|50|50|TS|TS|aborted|v.mp4:900:TS
+rec: 6|preview|other.mp4|1|100|100|TS|TS|done|other.mp4:100:TS
+rec: 4|preview|v.mp4|2|1800|1800|TS|TS|done|v.mp4:900:TS
+rec: 3|zip|Canyou-20231114-221322.zip|1|0|321|TS|TS|done|sub/c.bin:10:TS
+rec: 2|zip|Canyou-20231114-221321.zip (打包 3 项)|3|1234|1234|TS|TS|done|a.txt:5:TS;b.txt:3:TS;sub/c.bin:10:TS
+rec: 1|file|a.txt|1|5|5|TS|TS|done|a.txt:5:TS
+=== 28 begin
+handle: none
+=== 29 begin
+handle: none
+=== 30 begin
+handle: 7
+=== 31 complete
+declared: -
+=== 32 begin
+handle: 8
+=== 33 complete
+declared: -
+=== 34 begin
+handle: 9
+=== 35 write
+written: 10
+=== 36 complete
+declared: -
+=== 37 dump
+active: 0
+retention: 0
+rec: 9|file|query.txt|0|0|0|TS|TS|done|-
+rec: 8|file|fallback.txt|0|0|0|TS|TS|done|-
+rec: 7|preview|v.mp4|1|50|50|TS|TS|aborted|v.mp4:900:TS
+rec: 6|preview|other.mp4|1|100|100|TS|TS|done|other.mp4:100:TS
+rec: 4|preview|v.mp4|2|1800|1800|TS|TS|done|v.mp4:900:TS
+rec: 3|zip|Canyou-20231114-221322.zip|1|0|321|TS|TS|done|sub/c.bin:10:TS
+rec: 2|zip|Canyou-20231114-221321.zip (打包 3 项)|3|1234|1234|TS|TS|done|a.txt:5:TS;b.txt:3:TS;sub/c.bin:10:TS
+rec: 1|file|a.txt|1|5|5|TS|TS|done|a.txt:5:TS
+=== 38 retention
+err: -
+=== 39 dump
+active: 0
+retention: 2
+rec: 9|file|query.txt|0|0|0|TS|TS|done|-
+rec: 8|file|fallback.txt|0|0|0|TS|TS|done|-
+=== 40 append
+id: 1
+=== 41 append
+id: 0
+=== 42 dump
+active: 0
+retention: 0
+rec: 1|preview|x.mp4|1|20|20|TS|TS|done|-
+=== 43 append
+id: 2
+=== 44 dump
+active: 0
+retention: 0
+rec: 2|preview|x.mp4|0|10|10|TS|TS|done|-
+rec: 1|preview|x.mp4|1|20|20|TS|TS|done|-
+=== 45 append
+id: 1
+=== 46 append
+id: 2
+=== 47 append
+id: 3
+=== 48 append
+id: 4
+=== 49 append
+id: 5
+=== 50 append
+id: 6
+=== 51 append
+id: 7
+=== 52 append
+id: 8
+=== 53 append
+id: 9
+=== 54 append
+id: 10
+=== 55 dump
+active: 0
+retention: 0
+rec: 10|preview|keep.mp4|0|1|1|TS|TS|done|-
+rec: 9|file|f8|0|1|1|TS|TS|done|-
+rec: 8|file|f7|0|1|1|TS|TS|done|-
+rec: 7|file|f6|0|1|1|TS|TS|done|-
+rec: 6|file|f5|0|1|1|TS|TS|done|-
+rec: 5|file|f4|0|1|1|TS|TS|done|-
+rec: 4|file|f3|0|1|1|TS|TS|done|-
+rec: 3|file|f2|0|1|1|TS|TS|done|-
+rec: 2|file|f1|0|1|1|TS|TS|done|-
+rec: 1|preview|keep.mp4|0|7|7|TS|TS|done|-
+=== 56 start
+err: 下载记录参数非法
+=== 57 start
+err: 下载记录参数非法
+=== 58 finish
+err: 下载记录参数非法
+=== 59 finish
+err: -
+=== 60 retention
+err: 保留条数必须为 0–100000 的整数（0 为不自动删除）
+=== 61 retention
+err: 保留条数必须为 0–100000 的整数（0 为不自动删除）
+=== 62 retention
+err: -
+=== 63 delete
+removed: 2
+=== 64 begin
+handle: 10
+=== 65 dump
+active: 1
+retention: 0
+rec: 3|file|running.bin|1|0|0|TS||running|running.bin:3:TS
+=== 66 delete
+removed: 0
+=== 67 dump
+active: 1
+retention: 0
+rec: 3|file|running.bin|1|0|0|TS||running|running.bin:3:TS
+=== 68 clear
+removed: 1
+=== 69 dump
+active: 1
+retention: 0
+=== 70 begin
+handle: 11
+=== 71 begin
+handle: 12
+=== 72 markstale
+err: -
+=== 73 dump
+active: 2
+retention: 0
+rec: 4|zip|stale.zip|1|0|0|TS||aborted|a:1:TS
+=== 74 dump
+active: 1
+retention: 0
+rec: 11|preview|stale.mp4|0|0|0|TS||aborted|-
+rec: 10|preview|keep.mp4|0|1|1|TS|TS|done|-
+rec: 9|file|f8|0|1|1|TS|TS|done|-
+rec: 8|file|f7|0|1|1|TS|TS|done|-
+rec: 7|file|f6|0|1|1|TS|TS|done|-
+rec: 6|file|f5|0|1|1|TS|TS|done|-
+rec: 5|file|f4|0|1|1|TS|TS|done|-
+rec: 4|file|f3|0|1|1|TS|TS|done|-
+rec: 3|file|f2|0|1|1|TS|TS|done|-
+rec: 2|file|f1|0|1|1|TS|TS|done|-
+rec: 1|preview|keep.mp4|0|7|7|TS|TS|done|-
+=== 75 http
+status: 405
+content-type: text/plain; charset=utf-8
+cache-control: -
+framing: length
+body-length: 15
+x-content-type-options: nosniff
+body: 方法不允许
+=== 76 http
+status: 400
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 79
+x-content-type-options: -
+body: {"message":"缺少有效的设备标识，无法查看下载记录","ok":false}
+=== 77 http
+status: 400
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 79
+x-content-type-options: -
+body: {"message":"缺少有效的设备标识，无法查看下载记录","ok":false}
+=== 78 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 283
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[{"id":9,"kind":"file","name":"query.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"},{"id":8,"kind":"file","name":"fallback.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"}],"retention":2}
+=== 79 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 283
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[{"id":9,"kind":"file","name":"query.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"},{"id":8,"kind":"file","name":"fallback.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"}],"retention":2}
+=== 80 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 283
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[{"id":9,"kind":"file","name":"query.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"},{"id":8,"kind":"file","name":"fallback.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"}],"retention":2}
+=== 81 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 283
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[{"id":9,"kind":"file","name":"query.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"},{"id":8,"kind":"file","name":"fallback.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"}],"retention":2}
+=== 82 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 283
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[{"id":9,"kind":"file","name":"query.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"},{"id":8,"kind":"file","name":"fallback.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"}],"retention":2}
+=== 83 http
+status: 400
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 93
+x-content-type-options: -
+body: {"message":"保留条数必须为 0–100000 的整数（0 为不自动删除）","ok":false}
+=== 84 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 283
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[{"id":9,"kind":"file","name":"query.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"},{"id":8,"kind":"file","name":"fallback.txt","count":0,"total":0,"bytes":0,"started":"TS","ended":"TS","status":"done"}],"retention":0}
+=== 85 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 49
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[],"retention":0}
+=== 86 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 49
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[],"retention":0}
+=== 87 http
+status: 200
+content-type: application/json; charset=utf-8
+cache-control: no-store
+framing: length
+body-length: 49
+x-content-type-options: -
+body: {"active":0,"ok":true,"records":[],"retention":0}
+=== 88 dump
+active: 0
+retention: 0

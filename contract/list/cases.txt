@@ -1,0 +1,25 @@
+# root=C:\Users\duzhou\git\WebShare\tools\probe\out\contractwork\listroot
+root	POST	eyJwYXRoIjoiLyJ9
+sub	POST	eyJwYXRoIjoiL3N1YiJ9
+deep	POST	eyJwYXRoIjoiL3N1Yi9kZWVwIn0=
+sub-with-trailing-slash	POST	eyJwYXRoIjoiL3N1Yi8ifQ==
+emptydir	POST	eyJwYXRoIjoiL2VtcHR5ZGlyIn0=
+missing	POST	eyJwYXRoIjoiL25vcGUifQ==
+traversal	POST	eyJwYXRoIjoiLi4vLi4vIn0=
+dotdot-in-middle	POST	eyJwYXRoIjoiL3N1Yi8uLi9zdWIifQ==
+file-not-dir	POST	eyJwYXRoIjoiL3plcm8udHh0In0=
+drive-letter	POST	eyJwYXRoIjoiQzovIn0=
+nul-char	POST	eyJwYXRoIjoiL2FcdTAwMDBiIn0=
+empty-body	POST	
+truncated-json	POST	ew==
+array-top	POST	W10=
+path-number	POST	eyJwYXRoIjoxMjN9
+path-bool	POST	eyJwYXRoIjp0cnVlfQ==
+path-null	POST	eyJwYXRoIjpudWxsfQ==
+top-null	POST	bnVsbA==
+extra-field	POST	eyJwYXRoIjoiLyIsIngiOjF9
+duplicate-key	POST	eyJwYXRoIjoiL3N1YiIsInBhdGgiOiIvbm9wZSJ9
+escaped-slash	POST	eyJwYXRoIjoiXC9zdWIifQ==
+trailing-garbage	POST	eyJwYXRoIjoiLyJ9dHJhaWxpbmc=
+get	GET	
+put	PUT	eyJwYXRoIjoiLyJ9

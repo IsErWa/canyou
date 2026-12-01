@@ -1,0 +1,140 @@
+# load	-
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip -
+# load	e30=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjoxMDAwMDAwLCJwZXJfaXBfZG93bmxvYWRfYnl0ZXNfcGVyX3NlY29uZCI6MjAwMDAwMCwidG90YWxfdXBsb2FkX2J5dGVzX3Blcl9zZWNvbmQiOjMwMDAwMDAsInRvdGFsX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOjB9LCJkaXJlY3RvcnkiOiIvc3J2L3NoYXJlIiwidXBsb2FkX2RpcmVjdG9yeSI6Ii9zcnYvdXAiLCJwb3J0IjoiOTA5MCIsInNlbGVjdGVkX2lwIjoiMTkyLjE2OC4xLjUiLCJwYXNzd29yZF9oYXNoIjoiYWIxMiIsInBhc3N3b3JkIjoicEBzcyIsInppcF9tb2RlIjoiZGVmbGF0ZSJ9
+cfg bw 1000000,2000000,3000000,0 dir L3Nydi9zaGFyZQ== upload L3Nydi91cA== port OTA5MA== ip MTkyLjE2OC4xLjU= hash YWIxMg== pass cEBzcw== zip ZGVmbGF0ZQ==
+# load	eyJwb3J0IjoiIn0=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJ6aXBfbW9kZSI6ImRlZmxhdGUifQ==
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip ZGVmbGF0ZQ==
+# load	eyJ6aXBfbW9kZSI6IlNUT1JFIn0=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJ6aXBfbW9kZSI6Imd6aXAifQ==
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJ6aXBfbW9kZSI6bnVsbH0=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjowfX0=
+cfg bw 0,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsidG90YWxfdXBsb2FkX2J5dGVzX3Blcl9zZWNvbmQiOi0xfX0=
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsidG90YWxfZG93bmxvYWRfYnl0ZXNfcGVyX3NlY29uZCI6MTAwMDAwMDAwMDF9fQ==
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOltdfQ==
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOm51bGx9
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOiJ4In0=
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnRydWV9
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	bnVsbA==
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJwb3J0Ijo=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJwb3J0IjoiMSIs
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJwb3J0Ijo4MDgwLCJkaXJlY3RvcnkiOiIveCJ9
+cfg bw 10000000,10000000,10000000,10000000 dir L3g= upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJwb3J0IjoiMSIsInBvcnQiOiIyIn0=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port Mg== ip - hash - pass - zip c3RvcmU=
+# load	eyJQb3J0IjoiOTAwMCIsIlpJUF9NT0RFIjoiZGVmbGF0ZSIsIkJhbmR3aWR0aCI6eyJQRVJfSVBfVVBMT0FEX0JZVEVTX1BFUl9TRUNPTkQiOjV9fQ==
+cfg bw 5,10000000,10000000,10000000 dir - upload - port OTAwMA== ip - hash - pass - zip ZGVmbGF0ZQ==
+# load	eyJub3BlIjp7ImEiOlsxLDIseyJiIjpudWxsfV19LCJwb3J0IjoiODEifQ==
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODE= ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjpudWxsLCJ4IjoxfX0=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJwb3J0IjoiMTExMSJ9IHsicG9ydCI6IjIyMjIifQ==
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	W10=
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJkaXJlY3RvcnkiOiJhXC9iXHUwMDNjY1x1MDAzZVxuXHVkODNkXHVkZTAw5LitIn0=
+cfg bw 10000000,10000000,10000000,10000000 dir YS9iPGM+CvCfmIDkuK0= upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjoxZTZ9fQ==
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJiYW5kd2lkdGgiOnsicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjo5MjIzMzcyMDM2ODU0Nzc1ODA4fX0=
+cfg bw 0,0,0,0 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# load	eyJwYXNzd29yZCI6bnVsbCwicGFzc3dvcmRfaGFzaCI6ImgifQ==
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash aA== pass - zip c3RvcmU=
+# load	eyJkaXJlY3RvcnkiOiLCoOWJjeWQjuepuueZvcKgIn0=
+cfg bw 10000000,10000000,10000000,10000000 dir wqDliY3lkI7nqbrnmb3CoA== upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# save	
+save ok ewogICJiYW5kd2lkdGgiOiB7CiAgICAicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjogMTAwMDAwMDAsCiAgICAicGVyX2lwX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAxMDAwMDAwMCwKICAgICJ0b3RhbF91cGxvYWRfYnl0ZXNfcGVyX3NlY29uZCI6IDEwMDAwMDAwLAogICAgInRvdGFsX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAxMDAwMDAwMAogIH0sCiAgImRpcmVjdG9yeSI6ICIiLAogICJ1cGxvYWRfZGlyZWN0b3J5IjogIiIsCiAgInBvcnQiOiAiODA4MCIsCiAgInNlbGVjdGVkX2lwIjogIiIsCiAgInBhc3N3b3JkX2hhc2giOiAiIiwKICAicGFzc3dvcmQiOiAiIiwKICAiemlwX21vZGUiOiAic3RvcmUiCn0=
+file true
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# save	ZGlyPS9zcnYv5YWx5LqrO3VwbG9hZD0vc3J2L3VwO3BvcnQ9OTA5MDtpcD0xMC4wLjAuNztoYXNoPWFiMTI7cGFzcz08cEBzcyY+O3ppcD1kZWZsYXRlO2J3PTEwMDAwMDAsMjAwMDAwMCwzMDAwMDAwLDQwMDAwMDA=
+save ok ewogICJiYW5kd2lkdGgiOiB7CiAgICAicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjogMTAwMDAwMCwKICAgICJwZXJfaXBfZG93bmxvYWRfYnl0ZXNfcGVyX3NlY29uZCI6IDIwMDAwMDAsCiAgICAidG90YWxfdXBsb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAzMDAwMDAwLAogICAgInRvdGFsX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiA0MDAwMDAwCiAgfSwKICAiZGlyZWN0b3J5IjogIi9zcnYv5YWx5LqrIiwKICAidXBsb2FkX2RpcmVjdG9yeSI6ICIvc3J2L3VwIiwKICAicG9ydCI6ICI5MDkwIiwKICAic2VsZWN0ZWRfaXAiOiAiMTAuMC4wLjciLAogICJwYXNzd29yZF9oYXNoIjogImFiMTIiLAogICJwYXNzd29yZCI6ICJcdTAwM2NwQHNzXHUwMDI2XHUwMDNlIiwKICAiemlwX21vZGUiOiAiZGVmbGF0ZSIKfQ==
+file true
+cfg bw 1000000,2000000,3000000,4000000 dir L3Nydi/lhbHkuqs= upload L3Nydi91cA== port OTA5MA== ip MTAuMC4wLjc= hash YWIxMg== pass PHBAc3MmPg== zip ZGVmbGF0ZQ==
+# save	Ync9LTEsMCwwLDA=
+save err 6ZmQ6YCf5b+F6aG75ZyoIDDigJMxMDAwMCBNQi9zIOS5i+mXtA==
+file false
+# save	Ync9MCwwLDAsMTAwMDAwMDAwMDE=
+save err 6ZmQ6YCf5b+F6aG75ZyoIDDigJMxMDAwMCBNQi9zIOS5i+mXtA==
+file false
+# save	cG9ydD07emlwPWd6aXA=
+save ok ewogICJiYW5kd2lkdGgiOiB7CiAgICAicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjogMTAwMDAwMDAsCiAgICAicGVyX2lwX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAxMDAwMDAwMCwKICAgICJ0b3RhbF91cGxvYWRfYnl0ZXNfcGVyX3NlY29uZCI6IDEwMDAwMDAwLAogICAgInRvdGFsX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAxMDAwMDAwMAogIH0sCiAgImRpcmVjdG9yeSI6ICIiLAogICJ1cGxvYWRfZGlyZWN0b3J5IjogIiIsCiAgInBvcnQiOiAiIiwKICAic2VsZWN0ZWRfaXAiOiAiIiwKICAicGFzc3dvcmRfaGFzaCI6ICIiLAogICJwYXNzd29yZCI6ICIiLAogICJ6aXBfbW9kZSI6ICJnemlwIgp9
+file true
+cfg bw 10000000,10000000,10000000,10000000 dir - upload - port ODA4MA== ip - hash - pass - zip c3RvcmU=
+# save	ZGlyPeW4puepuuagvCDnmoTnm67lvZU7cGFzcz3lr4bnoIHwn5iA
+save ok ewogICJiYW5kd2lkdGgiOiB7CiAgICAicGVyX2lwX3VwbG9hZF9ieXRlc19wZXJfc2Vjb25kIjogMTAwMDAwMDAsCiAgICAicGVyX2lwX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAxMDAwMDAwMCwKICAgICJ0b3RhbF91cGxvYWRfYnl0ZXNfcGVyX3NlY29uZCI6IDEwMDAwMDAwLAogICAgInRvdGFsX2Rvd25sb2FkX2J5dGVzX3Blcl9zZWNvbmQiOiAxMDAwMDAwMAogIH0sCiAgImRpcmVjdG9yeSI6ICLluKbnqbrmoLwg55qE55uu5b2VIiwKICAidXBsb2FkX2RpcmVjdG9yeSI6ICIiLAogICJwb3J0IjogIjgwODAiLAogICJzZWxlY3RlZF9pcCI6ICIiLAogICJwYXNzd29yZF9oYXNoIjogIiIsCiAgInBhc3N3b3JkIjogIuWvhueggfCfmIAiLAogICJ6aXBfbW9kZSI6ICJzdG9yZSIKfQ==
+file true
+cfg bw 10000000,10000000,10000000,10000000 dir 5bim56m65qC8IOeahOebruW9lQ== upload - port ODA4MA== ip - hash - pass 5a+G56CB8J+YgA== zip c3RvcmU=
+# rate	MA==
+rate ok 0
+# rate	MQ==
+rate ok 1000000
+# rate	MS41
+rate ok 1500000
+# rate	IDIg
+rate ok 2000000
+# rate	MC4wMDAwMDE=
+rate ok 1
+# rate	MTAwMDA=
+rate ok 10000000000
+# rate	MTAwMDAuMDAwMDAx
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	MTAwMDE=
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	LTE=
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	MS4=
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	LjU=
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	MS4yLjM=
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	YWJj
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	MWUz
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	MDAwMDE=
+rate ok 1000000
+# rate	MC4wMDAwMDA5
+rate err 6K+36L6T5YWlIDDigJMxMDAwMCDkuYvpl7TnmoQgTUIvcyDmlbDlgLzvvIzmnIDlpJrlha3kvY3lsI/mlbDvvJswIOihqOekuuS4jemZkOmAnw==
+# rate	MC45OTk5OTk=
+rate ok 999999
+# rate	wqAxMMKg
+rate ok 10000000
+# fmt	0
+fmt MA==
+# fmt	1
+fmt MC4wMDAwMDE=
+# fmt	999999
+fmt MC45OTk5OTk=
+# fmt	1000000
+fmt MQ==
+# fmt	1500000
+fmt MS41
+# fmt	10000000
+fmt MTA=
+# fmt	10000000000
+fmt MTAwMDA=
+# hash	
+hash -
+# hash	YWJj
+hash YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZA==
+# hash	5a+G56CB8J+YgA==
+hash ZjJmZDc5ZTBhM2UzNDhhN2UwMTIwODk2NjhkYjI4NGEzYjM3ZjM4NzNiYzQ4ZGJmMTRlMGY1Y2I0ZDEwMWVmMw==
