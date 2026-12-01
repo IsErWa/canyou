@@ -18,6 +18,12 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $failures = New-Object System.Collections.Generic.List[string]
 
+# 浏览器验收开关只用于手工验收（STATUS.md A4-3）。它们留在环境里会让 go test 真的去起
+# 18082 预览服务并等到 20 分钟，撞上 go test 默认的 10 分钟超时 —— 门禁必须显式关掉。
+foreach ($previewSwitch in @("CANYOU_GATE_PREVIEW", "CANYOU_BANDWIDTH_PREVIEW", "CANYOU_UI_BROWSER")) {
+    Remove-Item -Path ("Env:" + $previewSwitch) -ErrorAction SilentlyContinue
+}
+
 function Invoke-Step {
     param([string]$Label, [scriptblock]$Body)
     Write-Host ("== {0} ==" -f $Label)
