@@ -159,18 +159,28 @@ class ServerController(
      *
      * 密码为空、did 非法（未注入或不是 8–64 位小写十六进制）时直接跳过；登记失败只打日志，
      * 不影响服务本身 —— 用户在密码页手输一次即可，不能因为免密失败就让共享不可用。
+     *
+     * 模拟器实测（K-58）：`start`/`save` 都在主线程上调用，这里的 HTTP 会直接抛
+     * `android.os.NetworkOnMainThreadException`（该异常没有 message，日志只剩一个 `null`），
+     * 免密登记从未成功过。所以登记固定放到守护线程里做，结果只影响日志，不阻塞面板。
      */
     private fun enroll() {
         val did = selfDid
         val plain = config().password
         if (plain.isEmpty() || !DeviceRules.validId(did)) return
-        val ok = try {
-            enrollSelf(port(), did, plain)
-        } catch (e: Exception) {
-            log("自身免密登记失败: ${e.message}")
-            false
-        }
-        if (!ok) log("自身免密登记失败: 门禁未接受该设备，请在密码页手动解锁")
+        val port = port()
+        if (port <= 0) return
+        val worker = Thread({
+            val ok = try {
+                enrollSelf(port, did, plain)
+            } catch (e: Exception) {
+                log("自身免密登记失败: $e")
+                false
+            }
+            if (!ok) log("自身免密登记失败: 门禁未接受该设备，请在密码页手动解锁")
+        }, "self-enroll")
+        worker.isDaemon = true
+        worker.start()
     }
 
     private fun portError(text: String): String =

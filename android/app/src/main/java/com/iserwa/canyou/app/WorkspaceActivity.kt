@@ -110,14 +110,21 @@ class WorkspaceActivity : Activity() {
         }
     }
 
-    /** `setDID = true` 直接写；`false` 只做「不一致才补写并重载」，用于 onPageFinished 兜底 */
+    /**
+     * `setDID = true` 直接写；`false` 只做「不一致才补写并重载」，用于 onPageFinished 兜底。
+     *
+     * 模拟器实测（K-60）：`onPageStarted` 的注入与 `identity.js` 抢同一个时机，输了的时候
+     * `identity.js` 会先按指纹算出一个值写进 `localStorage` 并缓存在 `window.CANYOU_DID`，
+     * 门禁页拿着这个指纹去问 `/gate/check` 只会拿到未授权，而后续补写只改 `localStorage`
+     * 不重载的话，内存里的旧值永远不会更新，页面就卡在密码页。所以两个位置都要比。
+     */
     private fun didScript(setDID: Boolean): String {
         val key = "canyou.device.id"
         return if (setDID) {
-            "(function(){try{localStorage.setItem('$key','$did')}catch(e){}})()"
+            "(function(){try{localStorage.setItem('$key','$did');window.CANYOU_DID='$did'}catch(e){}})()"
         } else {
             "(function(){try{var v=localStorage.getItem('$key');" +
-                "if(v!=='$did'){localStorage.setItem('$key','$did');location.reload()}}catch(e){}})()"
+                "if(v!=='$did'||window.CANYOU_DID!=='$did'){localStorage.setItem('$key','$did');location.reload()}}catch(e){}})()"
         }
     }
 

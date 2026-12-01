@@ -9,12 +9,13 @@ plugins {
 // ---- A5-1 版本注入 ----
 // scripts/android_version.ps1 归一 PC 的 VER 后写 android/version.properties（不入库）：
 //   versionName=1.0.1.0 / versionCode=1000001 / releaseVersion=v1.0.1
-// 本地未生成该文件时回退到开发默认值。release 的包名由 CI 用 releaseVersion 重命名。
+// 本地未生成该文件时回退到开发默认值 `dev`（与 PC 的 `cmd/canyou/main.go` 里 `var Version = "dev"`
+// 同字：未盖版本的调试构建在密码页上同样显示 `dev`，避免卡上一个与真实版本无关的假号）。
 val canyouVersionProps = Properties().apply {
     val f = rootProject.file("version.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val canyouVersionName = canyouVersionProps.getProperty("versionName") ?: "0.1.0"
+val canyouVersionName = canyouVersionProps.getProperty("versionName") ?: "dev"
 val canyouVersionCode = (canyouVersionProps.getProperty("versionCode") ?: "1").toInt()
 
 // ---- 前端资产同步（A1-2） ----

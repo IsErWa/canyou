@@ -249,10 +249,23 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    /**
+     * 取进程级控制器。`ShareService.onDestroy` 会走 `AppRuntime.close()` 关库并把控制器置空（K-57），
+     * 而面板停服务后并没有发生 onResume，缓存实例就会指向一条已关闭的连接：启动服务时下载记录
+     * 清理失败、门禁名单读成空、消息室开不起来（模拟器实测）。所以每个动作入口都要先重新取一次。
+     */
+    private fun liveController(): ServerController {
+        val current = AppRuntime.controller
+        if (current != null && current === controller) return current
+        val live = AppRuntime.ensure(this)
+        controller = live
+        return live
+    }
+
     // ---- 状态同步 ----
 
     private fun loadFromConfig() {
-        val config = controller?.config() ?: return
+        val config = liveController().config()
         directory = config.directory.ifEmpty {
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
         }
@@ -277,9 +290,9 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val live = controller
-        val running = live?.isRunning() == true
-        status.text = if (running) "${Texts.STATUS_RUNNING}（${live?.port()}）" else Texts.STATUS_IDLE
+        val live = liveController()
+        val running = live.isRunning()
+        status.text = if (running) "${Texts.STATUS_RUNNING}（${live.port()}）" else Texts.STATUS_IDLE
         toggleButton.text = if (running) Texts.BUTTON_STOP else Texts.BUTTON_START
     }
 
@@ -297,7 +310,7 @@ class MainActivity : Activity() {
             qrImage.setImageBitmap(null)
             return
         }
-        val preferred = controller?.config()?.selectedIp.orEmpty()
+        val preferred = liveController().config().selectedIp.orEmpty()
         ipSpinner.setSelection(NetInfo.preferredIndex(ips, preferred))
         ipSpinner.setOnItemSelectedListener(object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -312,7 +325,7 @@ class MainActivity : Activity() {
 
     /** 点选网卡后静默落盘（PC 的 `onIPChanged` 也会存配置）；限速没填好时不动配置 */
     private fun saveQuietly() {
-        val live = controller ?: return
+        val live = liveController()
         val config = collectConfigQuietly() ?: return
         live.save(config)
     }
@@ -379,7 +392,7 @@ class MainActivity : Activity() {
 
     /** 目录变更：运行中按 PC 的 `applyRunningConfig` 即时生效（先停后起，失败就停在未运行） */
     private fun applyDirectoryChange() {
-        val live = controller ?: return
+        val live = liveController()
         val config = collectConfig() ?: return
         if (!live.isRunning()) {
             live.save(config)
@@ -396,7 +409,7 @@ class MainActivity : Activity() {
     private fun onPortEdited() {
         if (suppressPortWatcher) return
         refreshQr()
-        val live = controller ?: return
+        val live = liveController()
         if (!live.isRunning()) return
         val port = parsePort(portEdit.text.toString())
         if (port == null) {
@@ -413,7 +426,7 @@ class MainActivity : Activity() {
     }
 
     private fun onToggle() {
-        val live = controller ?: return
+        val live = liveController()
         if (live.isRunning()) {
             live.stop()
             ShareService.stop(this)
@@ -439,7 +452,7 @@ class MainActivity : Activity() {
     }
 
     private fun saveFromPanel() {
-        val live = controller ?: return
+        val live = liveController()
         val config = collectConfig() ?: return
         val error = live.save(config)
         if (error != null) {
@@ -453,7 +466,7 @@ class MainActivity : Activity() {
     private fun toggleZipMode() {
         zipMode = if (zipMode == ZIP_MODE_DEFLATE) ZIP_MODE_STORE else ZIP_MODE_DEFLATE
         zipButton.text = if (zipMode == ZIP_MODE_DEFLATE) Texts.BUTTON_ZIP_DEFLATE else Texts.BUTTON_ZIP_STORE
-        val live = controller ?: return
+        val live = liveController()
         val config = collectConfig() ?: return
         val error = live.save(config)
         if (error != null) toast(error)
@@ -470,8 +483,20 @@ class MainActivity : Activity() {
         toast(Texts.MSG_COPIED)
     }
 
+    /**
+     * App 内 WebView 的入口地址固定 `127.0.0.1`（PLAN §6.4 第 8 条），不能用面板上给其它设备看的
+     * 局域网地址：模拟器实测（K-59）门禁页会 `location.replace('/?did=…')` 整页跳转，而
+     * [WorkspaceActivity] 的 `shouldOverrideUrlLoading` 只把回环地址当本机服务，用 10.0.2.16
+     * 打开时这次跳转会被当成外部链接直接弹到系统浏览器，WebView 根本走不过门禁。
+     */
+    private fun workspaceUrl(): String {
+        if (selectedIp().isEmpty()) return ""
+        val port = parsePort(portEdit.text.toString()) ?: return ""
+        return "http://127.0.0.1:$port"
+    }
+
     private fun openWorkspace() {
-        val url = address()
+        val url = workspaceUrl()
         if (url.isEmpty()) {
             toast(Texts.MSG_NO_ADDRESS)
             return

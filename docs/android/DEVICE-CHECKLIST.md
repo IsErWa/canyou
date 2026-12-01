@@ -19,8 +19,10 @@
 
 | 序号 | 机型 | Android 版本 | 屏幕 | 执行人 | 日期 |
 | --- | --- | --- | --- | --- | --- |
-| ① |  |  |  |  |  |
+| ① | Android Emulator `canyou34`（`pixel_5`，AOSP `android-34` default x86_64，emulator 37.3.10 / WHPX） | Android 14（API 34） | 1080×2340 | Agent（自动续跑） | 2026-12-01 |
 | ② |  |  |  |  |  |
+
+> ① 是模拟器，只能证明「应用逻辑 + 平台接线」，不能代替真机的休眠、厂商电源管理、真实网卡与系统授权弹窗；它跑通的子集单列在 §11。
 
 ## 1. 服务生命周期
 
@@ -127,6 +129,8 @@
 
 归档前逐张检查：不得出现真实 IP、主机名、`/storage/...` 之外的私有目录、访问密码、真实文件名；必要时用示例文件（`示例文件.txt` 之类）重拍。
 
+> 实现口径：控制面板是原生 Android 视图，主题固定 `Theme.Material.Light.NoActionBar`（`res/values/themes.xml`），不随系统深浅色变化，所以只有浅色一版，不产出 `-dark.png`；WebUI 的深色由 `A4-3` 的浏览器矩阵截图覆盖。门禁页上的版本号显示 `dev`：未盖版本的调试构建与 PC 的 `var Version = "dev"` 同字。
+
 ## 10. 一键取证命令（脱敏前先本地留存）
 
 ```powershell
@@ -139,3 +143,33 @@ adb exec-out screencap -p > tools\probe\out\device-shot.png
 ```
 
 日志里的 IP 与路径在贴进 Issue 或文档前必须替换成 `192.0.2.x` 与 `/sdcard/示例/`。
+
+## 11. 模拟器实测记录（非真机）
+
+环境：AVD `canyou34`（`pixel_5` / AOSP `android-34` default x86_64 / emulator 37.3.10 / WHPX / `-no-window -gpu swiftshader_indirect`），设备侧 `10.0.2.16` 是 AOSP 虚拟 NAT 段，主机侧走 `adb forward tcp:18080 tcp:8080`。登机命令：
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices                     # emulator-5554  device
+& $adb install -r -g android\app\build\outputs\apk\debug\app-debug.apk
+& $adb shell am start -n com.iserwa.canyou/.MainActivity   # 再在面板上点「启动服务」
+```
+
+| 条目 | 操作 | 结果 | 证据 |
+| --- | --- | --- | --- |
+| 1.1 | 面板「启动服务」后 `adb shell dumpsys activity services com.iserwa.canyou` | `ShareService isForeground=true foregroundId=1 types=40000000`，通知文案含访问地址与在途数 | `android-notification.png` |
+| 1.2 | 主机 `Invoke-WebRequest http://127.0.0.1:18080/`（带本机 did） | `200`，`132 823` 字节目录页 | 命令输出 |
+| 1.3 / 1.4 | 停止→启动服务（K-57 回归） | 停止后连接被断、按钮变「启动服务」；再启动后 `GET /` 仍 200、`/ws/chat` 回到 `101`，日志无 `already-closed` | 命令输出 |
+| 2.2 / 4.2 / 4.8 | 下载一次 2 个示例文件的 zip 后打开下载记录页并刷新 | 记录 `kind=zip`、`count=2`、`total=372`、状态完成；刷新后仍在（落 SQLite `download_kv`） | `android-downloads.png` |
+| 3.1 | 第二端 `ws://127.0.0.1:18080/ws/chat?id=<已授权 did>`（必须自带 `Origin`）发一条消息 | 收到 `welcome → history → ready → presence`，消息在 WebView 端即时显示（`id=1`） | `android-chat.png` |
+| 5.1 | 有密码时用伪造 `X-Device-ID` 请求 `/` | `403`，`34` 字节密码页 | 命令输出 |
+| 5.2 | 已设密码后用新 did 发错误密码 `POST /gate/unlock` | `403`，设备表不多出行（`allowed_devices` 仍 5 条） | 命令输出 |
+| 5.3 | 外部浏览器输对密码并点「验证并进入」 | 直接落到目录页，设备表新增 `Android-1`（与指纹同源 did）；API 侧同形请求返回 `{"allowed":true,…,"name":"ok-device-1"}` | `allowed_devices` 导出 + 手动 |
+| 5.4 | 清空 WebView 存储（`run-as rm -rf app_webview`）后重开工作区 | 不用输密码，直接落在目录页（K-60 的并发抢跑已修） | `android-files.png` |
+| 5.6 | 面板清空访问密码并「保存并应用」 | `config.json` 的 `password_hash` 为空，伪造 did 也返回 `200` | 命令输出 |
+| 7.2 | 面板逐字段核对 | 运行中 8080 / `Download` / 10.0.2.16 / 8080 / 密码未设置 / 四项 10 MB/s | `android-panel-light.png` |
+| 7.7 | 工作区里先开面板再按返回键 | 先关面板，再按才 `goBack()` | 手动 |
+| 7.9 | 连续刷新工作区 | did 恒为 `d1924e…`（`domStorage` + A3-5 预置生效） | 设备页 |
+| A3-5 | 设密码后启动服务 | 自身 did 免密直达（`SelfEnroll` 已改后台线程，K-58）：带 `X-Device-ID` 的 `GET /` 为 `200 / 132 821 B` 目录页，而同一时刻无 did 的请求是 `403` | 命令输出 |
+
+未在模拟器覆盖：息屏 10 分钟、划卡存活（1.5/1.4 的厂商行为）、系统授权弹窗（7.1）、真实 Wi-Fi/热点切换（6.x）、软键盘遮挡（7.10）、iOS Safari 与厂商浏览器（8.x）、`DownloadManager` 落盘（7.6）。这些条目仍需真机执行。

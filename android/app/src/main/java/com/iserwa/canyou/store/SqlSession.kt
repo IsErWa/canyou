@@ -32,8 +32,19 @@ interface SqlSession {
 class AndroidSqlSession(private val db: SQLiteDatabase) : SqlSession {
 
     override fun exec(sql: String, args: List<String?>) {
+        // 模拟器实测（K-56）：`PRAGMA busy_timeout=3000` 在 SQLite 里是「会返回一行」的语句，
+        // 走 execSQL 时 Android 按「不返回行」的更新语句执行，直接抛
+        // "Queries can be performed using SQLiteDatabase query or rawQuery methods only"，
+        // 应用一启动就崩。PRAGMA 一律走 rawQuery（游标步进一次让语句真正生效）。
+        if (isPragma(sql)) {
+            db.rawQuery(sql, args.toTypedArray()).use { it.moveToFirst() }
+            return
+        }
         if (args.isEmpty()) db.execSQL(sql) else db.execSQL(sql, args.toTypedArray())
     }
+
+    private fun isPragma(sql: String): Boolean =
+        sql.trimStart().regionMatches(0, "PRAGMA", 0, 6, ignoreCase = true)
 
     override fun query(sql: String, args: List<String?>, columns: Int): List<Array<String?>> {
         val rows = ArrayList<Array<String?>>()
@@ -73,7 +84,8 @@ class AndroidSqlSession(private val db: SQLiteDatabase) : SqlSession {
 fun openSqlite(file: File): AndroidSqlSession {
     file.parentFile?.mkdirs()
     val db = SQLiteDatabase.openOrCreateDatabase(file, null)
+    val session = AndroidSqlSession(db)
     // 与 internal/storage 的 PRAGMA busy_timeout=3000 一致（单位毫秒）
-    db.execSQL("PRAGMA busy_timeout=${SqliteSchema.BUSY_TIMEOUT_MS}")
-    return AndroidSqlSession(db)
+    session.exec("PRAGMA busy_timeout=${SqliteSchema.BUSY_TIMEOUT_MS}")
+    return session
 }

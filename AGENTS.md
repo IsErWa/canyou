@@ -24,7 +24,7 @@
 - `docs/android/PLAN.md` —— 安卓版执行计划与任务编号表（权威版本，方案改动只改这里）
 - `docs/android/STATUS.md` —— 执行状态、已确认决策、已知坑、进度日志
 - `docs/android/DIFFERENCES.md` —— PC 与安卓的平台差异清单（哪些差异允许、哪些算 bug）
-- `docs/android/DEVICE-CHECKLIST.md` —— 真机验收的可执行清单（A4-4/A6-3）：逐条操作/判据/取证命令 + 截图归档规范；没有手机时这两项只能记 `blocked`
+- `docs/android/DEVICE-CHECKLIST.md` —— 真机验收的可执行清单（A4-4/A6-3）：逐条操作/判据/取证命令 + 截图归档规范；§11 另记 Android 模拟器（AVD `canyou34`，`android-34` x86_64）已跑通的子集。真机专属条目在没有手机时仍记 `blocked`；`A6-3` 的 6 张截图已在 `docs/images/android-*.png`。
 - `contract/` —— PC 与安卓的跨语言契约夹具（Go 侧事实标准）：`scripts\record-contract.ps1` 重录，`scripts\check-contract.ps1` 查漂移 + 双端对拍。**改 PC 行为必须同提交重录**
 - `tools/probe/` —— Phase 0 探针（纯 JVM + 本地 Go，**不依赖 Android SDK**）：`run.ps1` 一条命令跑完 A0-1/A0-2/A0-3；`java/` 是被测的自写最小实现，`gohttp/`、`gozip/`、`wsclient/` 是用 Go 标准库与 gorilla 做参照的对端
 - `README.md` / `README.en.md` —— 面向用户

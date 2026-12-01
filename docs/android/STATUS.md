@@ -6,13 +6,14 @@
 
 ## 当前焦点
 
-- 进行中：**Phase 4/5/6 收口** —— `A4-1`/`A4-2`/`A4-5`、`A5-1`/`A5-2`/`A5-3`、`A6-1`/`A6-2` 已落地；`A4-3` 取得 Chrome 158 与 Edge 158（同为 Chromium 内核）真实浏览器证据；`A4-4`（真机手测）与 `A6-3`（安卓截图）已把清单写成 [`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)，但本机无安卓设备，仍记 `blocked`。
+- 进行中：**Phase 4/5/6 收口** —— `A4-1`/`A4-2`/`A4-5`、`A5-1`/`A5-2`/`A5-3`、`A6-1`/`A6-2` 已落地；`A4-3` 取得 Chrome 158 与 Edge 158（同为 Chromium 内核）真实浏览器证据；`A6-3` 已用 Android 模拟器拍齐 6 张图并归档 [`docs/images/android-*.png`](../images/)（`done`）；`A4-4` 已按 [`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md) 在模拟器上跑通可覆盖子集（见该文件 §11），真机专属条目仍记 `blocked`。
 - 契约已制度化：`contract/` 是 Go 侧事实标准（9 个用例集、43 个文件 + `manifest.json`；参考 zip 1 286 808 字节只记 sha256，不入库）。`scripts\record-contract.ps1` 重录，`scripts\check-contract.ps1` 两段校验（重录漂移守卫 + 8 个契约对拍 + 4 个回归脚本），末行 `== 契约回归通过 ==`。**改 PC 行为必须同提交重录**（PLAN §8）。
 - 一条命令跑完：`powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1`（6 步：`check-pc` → `check-contract` → `check-version` → `check-kotlin` → `check-android` → `tools\probe\run.ps1`，末行 `== 全部离线验证通过 ==`；`-SkipContract`/`-SkipAndroid`/`-SkipProbe` 可跳过长项）。单项含义：`check-pc.ps1`（`go build`/`vet`/`test` + `git diff go-pc -- internal cmd tests go.mod go.sum` 必须为空，并先清掉三个浏览器验收开关）、`check-contract.ps1`（契约漂移 + 双端对拍）、`check-version.ps1`（版本归一 11 个样本）、`check-kotlin.ps1`（全量编译，无需 SDK）、`check-android.ps1`（真 Gradle 构建 + APK 内资产逐字节比对，缺 JDK17/SDK 时打印 SKIP 并 exit 0）。
 - 浏览器矩阵（A4-3）：`CANYOU_GATE_PREVIEW=1` 起 18082 预览、headless Chromium 起 19222 CDP，`CANYOU_UI_BROWSER=1 go test ./tests/integration -run TestResponsiveBrowser` → Edge `PASS (52.67s)`、Chrome `PASS (52.29s)`，截图落在 `dist/screenshots`。Safari 需 iOS 设备，未覆盖（A4-4 一并记录）。
 - 工具链现状（K-8 / K-53 更新）：**已可完整构建** —— JDK 17（`~/.jdks/corretto-17.0.10`）+ Android SDK（`%LOCALAPPDATA%\Android\Sdk`，`platforms;android-34` + `build-tools;34.0.0`）+ Gradle 8.7（wrapper 三件套入库，`android/gradlew` 在 Git 索引里是 `100755`）。`assembleDebug`/`assembleRelease` 均已实测通过（A1-1/A5-1）。
 - 换机复现：`scripts\check-android.ps1` 自己找 JDK17 与 SDK；本机直连 `repo.maven.apache.org` 只有百来 KB/s 且会断流（K-53），先设 `CANYOU_MAVEN_MIRROR=https://maven.aliyun.com/repository/public`、`CANYOU_GOOGLE_MIRROR=https://maven.aliyun.com/repository/google` 再跑。
-- 剩余卡点：`A4-4`（真机手测）与 `A6-3`（安卓截图）没有安卓设备；`A5-2`（`android.yml`）从未触发过，需推 `v*-android` tag 并配好 4 个 secrets 才能证明出包。
+- 运行环境（`A4-4`/`A6-3` 实测口径）：AVD `canyou34`（`pixel_5` / AOSP `android-34` default **x86_64** / emulator 37.3.10 / WHPX / `-no-window -gpu swiftshader_indirect`），设备侧地址 `10.0.2.16` 是 AOSP 虚拟 NAT 段（不是真实局域网地址），主机侧用 `adb forward tcp:18080 tcp:8080` 访问。截图与日志均按这个环境脱敏；模拟器能证明「应用逻辑 + 平台接线」，不能代替真机的休眠、厂商电源管理、真实网卡与系统授权弹窗。
+- 剩余卡点：`A4-4` 中只能在真机验证的条目（息屏 10 分钟、划卡存活、系统授权弹窗、真实 Wi-Fi 切换、软键盘遮挡、iOS Safari 与厂商浏览器等）仍需一台安卓手机；`A5-2`（`android.yml`）从未触发过，需推 `v*-android` tag 并配好 4 个 secrets 才能证明出包。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
 分支：`android`（从 `go-pc` HEAD `bcb9279` 切出）。基线提交：见「进度日志」最新一条。
@@ -76,7 +77,7 @@
 | A4-1 | 录制 `contract/` fixtures | done | `01e2669` | `scripts\record-contract.ps1`：9 个用例集（list/zipdl/upload/downloads/gate/chat/config/webui/zip）→ `contract/<case>/{cases,oracle}.txt` + 26 份 HTML + `manifest.json`，共 43 个文件；PC 业务代码零改动（`git diff go-pc` 为空）。重录两次逐字节一致（`漂移检查通过：43 个文件逐字节一致，参考 zip 摘要一致`） | 2026-12-01 |
 | A4-2 | 双端 diff 回归 | done | `01e2669` | `scripts\check-contract.ps1 -ParityOnly` → `== 契约回归通过 ==`：8 个契约对拍逐个 `Kotlin 与契约一致`（list 134 / zipdl 290 / upload 208 / downloads 328 / gate 348 / chat 346 / config 140 / webui 52 行 + 26 HTML），4 个回归脚本 `通过`（zip/sql/server/app）。差异归一化口径见 K-31（权限位）、K-34（OS 错误文本）、K-37（时间戳） | 2026-12-01 |
 | A4-3 | 浏览器矩阵 | done | `ae075d7` | headless Chromium 19222 + 门禁预览 18082：Edge 158 `--- PASS: TestResponsiveBrowser (52.67s)`、Chrome 158 `--- PASS: TestResponsiveBrowser (52.29s)`；覆盖 1440×900/1100×800/1024×768/768×1024/390×844/360×640/844×390、深浅色、面板平级导航、上传反馈、媒体释放、断线重连，截图落 `dist/screenshots`。Safari/iOS 无设备，随 A4-4 未覆盖 | 2026-12-01 |
-| A4-4 | 真机手测清单 | blocked | `9204cc1` | 可执行清单已落地：[`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)（10 节 60+ 条，覆盖 PLAN §6.5 全表 + A3 真机项 + 浏览器矩阵 + 截图归档 + 取证命令）。**执行受阻**：本机无安卓设备与 `adb`（K-8），60+ 条均为待执行 | 2026-12-01 |
+| A4-4 | 真机手测清单 | blocked | `9204cc1` / 本轮 | 可执行清单：[`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)（10 节 60+ 条）。**模拟器实测已覆盖的条目**（AVD `canyou34`，Android 14 / API 34 / x86_64）：1.1 前台通知（`isForeground=true types=40000000`）、1.2 浏览器开目录页（`GET /` 200 / 132823 B）、停止→启动后配置与授权不丢（K-57）、2.2 store zip 下载记录（`kind=zip count=2 total=372`）、3.1 双端互发消息（`message id=1`）、4.2/4.8 记录落 SQLite 且刷新仍在、5.1/5.2 未授权 did 与错误密码均被拦（403 / 34 B 且不新增设备记录）、5.3 密码解锁后设备入册、5.4/5.6 WebView 直进工作区与清空密码后不拦、7.2 面板字段、7.7 返回键先关面板、7.9 did 刷新后不变；明细与命令见该文件 §11。**仍 blocked**：息屏 10 分钟、划卡存活、系统授权弹窗、真实 Wi-Fi/热点切换、软键盘遮挡、iOS Safari 与厂商浏览器等条目只能在真机执行 | 2026-12-01 |
 | A4-5 | PC 侧回归守卫 | done | `83e5717` | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿（脚本先清掉 `CANYOU_GATE_PREVIEW`/`CANYOU_BANDWIDTH_PREVIEW`/`CANYOU_UI_BROWSER`，残留值会让 `TestGateBrowserPreview` 真起服务、撞 `go test` 10 分钟超时），且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
 
 ### Phase 5 构建与发布
@@ -93,7 +94,7 @@
 | --- | --- | --- | --- | --- | --- |
 | A6-1 | 两个 README 同步 | done | `ae075d7` | `README.md` / `README.en.md` 同步新增「安卓客户端 / Android App」小节（独立 Kotlin 内核、一份前端、前台服务、权限、构建命令、tag `v*-android`、产物名、四个签名变量），系统要求、技术栈、项目结构三处一一对应 | 2026-12-01 |
 | A6-2 | 平台差异清单 | done | `ae075d7` | `docs/android/DIFFERENCES.md` 7 节（内核与依赖、存储路径、权限与后台、浏览器行为、控制面板、构建发布、明确不允许的差异）；逐条标注「允许的差异」与「算 bug」，含 K-32（`\` 分隔符）、K-34（OS 错误文本）、K-46（网卡名） | 2026-12-01 |
-| A6-3 | 安卓截图 | blocked | — | 清单与归档规范已写进 [`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md) §9（6 张图的来源条目与目标路径 + 逐张脱敏检查）。**执行受阻**：无设备可拍；现有 `dist/screenshots` 是 PC 浏览器矩阵产物，不能冒充安卓截图 | 2026-12-01 |
+| A6-3 | 安卓截图 | done | 本轮 | 6 张图已归档并逐张脱敏：`android-panel-light.png`（控制面板：运行中 8080 / `Download` / 10.0.2.16 / 密码未设置 / 四项 10）、`android-files.png`（工作区目录页 390×844 竖屏）、`android-chat.png`（公共聊天室双端消息）、`android-downloads.png`（下载记录 1 条 zip 完成）、`android-gate.png`（未授权浏览器门禁页）、`android-notification.png`（常驻通知）。来源为 AVD `canyou34`（Android 14 x86_64），地址是 AOSP 虚拟 NAT `10.0.2.16`、目录是模拟器公开下载目录、文件名是示例文件，满足 `AGENTS.md` 硬约束 4。原生面板主题固定 `Theme.Material.Light.NoActionBar`，不产出深色面板；WebUI 深浅色由 A4-3 的浏览器矩阵截图覆盖（§9 已同步该口径）。门禁页截图显示 `Canyou 共享 · dev`：未盖版本的调试构建与 PC `cmd/canyou/main.go` 的 `var Version = "dev"` 同字（`app/build.gradle.kts` 缺 `version.properties` 时回退 `dev`） | 2026-12-01 |
 
 ## 已确认决策
 
@@ -445,9 +446,55 @@
   处理：每步改成开子进程（`Start-Process powershell.exe -Wait -PassThru -RedirectStandardOutput/-RedirectStandardError`），退出码取 `$proc.ExitCode`，stderr 跑完并回主日志；展示日志尾部前先 `Test-Path` 并把 `$ErrorActionPreference` 临时改回 `Continue`。验证方式：故意让某步失败，确认 `tools\probe\out\check-all\<step>.log` 有内容且后续步骤照跑。
   影响面：`scripts\check-all.ps1`；任何用「子脚本 + exit 码 + 日志文件」组装的门禁脚本。
 
+- **K-56 `SQLiteDatabase.execSQL("PRAGMA …")` 直接抛异常，`busy_timeout` 从未生效**
+  症状：服务一启动就抛 `android.database.sqlite.SQLiteException: Queries can be performed using SQLiteDatabase query or rawQuery methods only.`，面板停在「服务已停止」，`chat.db` 打不开。
+  根因：`AndroidSqlSession.execute` 把所有语句都交给 `execSQL`，而 `PRAGMA` 在 Android 的 `SQLiteDatabase` 里必须走查询通道（`rawQuery`），`execSQL` 见到非 DML 直接拒。
+  处理：`AndroidSqlSession.exec` 增加 `isPragma` 分支 —— 以 `PRAGMA` 开头的语句改走 `rawQuery(...).use { it.moveToFirst() }`（游标步进一次让语句真正执行），其余仍 `execSQL`；`openSqlite` 改为先把会话建好再 `session.exec("PRAGMA busy_timeout=…")`。设备侧库已验证 `user_version=1`（证明 PRAGMA 赋值经 `rawQuery` 真的生效）。
+  影响面：`store/SqlSession.kt`、`store/SqliteSchema.kt` 的全部 PRAGMA，以及今后新增的连接级设置。
+
+- **K-57 前台服务销毁后 `MainActivity` 仍持有旧 `ServerController`，停/启一次就全废**
+  症状：面板先「停止服务」再「启动服务」后，`GET /` 仍 200，但聊天室不开、门禁名单读成空，日志是 `清理遗留下载记录失败: attempt to re-open an already-closed object: SQLiteDatabase: /data/user/0/com.iserwa.canyou/files/chat.db`，后续操作连锁报 already-closed。
+  根因：`ShareService.onDestroy` 走 `AppRuntime.close()`（关库、置空运行时），而 `MainActivity` 把第一次拿到的 `AppRuntime.controller` 缓存在字段里；`START_STICKY` 重建服务后运行时换成了新实例，面板还在用旧的已关闭连接。
+  处理：新增 `liveController()`：每个动作入口（`loadFromConfig`/`refreshStatus`/`refreshIps`/`saveQuietly`/`applyDirectoryChange`/`onPortEdited`/`onToggle`/`saveFromPanel`/`toggleZipMode`）先比对 `AppRuntime.controller` 与缓存字段，不一致就 `AppRuntime.ensure(this)` 并写回。
+  影响面：`app/MainActivity.kt`、`app/AppRuntime`；任何在 Activity 里缓存服务实例的写法。
+
+- **K-58 主线程发 HTTP：`SelfEnroll` 抛 `NetworkOnMainThreadException`，A3-5 免密登记从未成功**
+  症状：设了访问密码后日志只有 `W System.err: 自身免密登记失败: null`；App 自身 did 访问 `/` 拿到 403，每次都要手动在密码页解锁。
+  根因：`ServerController.enroll()` 在 `start`/`save` 的调用栈里（主线程）直接 `HttpURLConnection` 请求 `/gate/unlock`；Android 3.0+ 抛 `NetworkOnMainThreadException`，而该异常没有 message，先去的 `$e` 才看到类名，不带的只能看到 `null`。
+  处理：登记整体挪到名为 `self-enroll` 的守护线程（先取 `did`/`password`/`port()`，`port <= 0` 直接跳过），结果只写日志、不阻塞面板；日志改成 `自身免密登记失败: $e` 以便看到异常类名。
+  影响面：`app/ServerController.kt`；A3-5 与 A4-4 的 5.1/5.4。
+
+- **K-59 WebView 入口用局域网 IP，会被门禁页的整页跳转当成外部链接**
+  症状：点「浏览器打开」后没有留在 App 内，而是弹到系统浏览器（实测落进 `org.chromium.webview_shell.WebViewBrowserActivity`，地址 `http://10.0.2.16:8080/?did=d19…`）。
+  根因：`MainActivity` 把面板上给其它设备看的 `address()` 交给 `WorkspaceActivity`；门禁页进站走 `location.replace('/?did=…')` 整页跳转，`PreviewRouting.isLocalService()` 只认 `127.0.0.1`/`localhost`/`::1`，于是这次跳转被 `shouldOverrideUrlLoading` 判成外部链接。
+  处理：新增 `workspaceUrl()`，固定 `http://127.0.0.1:<port>`（IP 为空或端口非法时返回空串），`openWorkspace()` 改用它；PLAN §6.4 第 8 条即此口径。
+  影响面：`app/MainActivity.kt`、`app/WorkspaceActivity.kt`；任何用「面板地址」打开内嵌页面的地方。
+
+- **K-60 `identity.js` 与 did 注入抢跑：只补 `localStorage` 不重载，内存里的旧 did 永不复位**
+  症状：门禁页停在密码表单，而 App 明明已授权；临时日志显示 `can=d1924e35… storage=d1924e35…`（两边一致）却仍停在 `gateForm`。
+  根因：`onPageStarted` 注入与 `identity.js` 同时机；输了的时候 `identity.js` 先按浏览器指纹算出一个 did 写进 `localStorage` 并缓存在 `window.CANYOU_DID`。`didScript(false)` 只比 `localStorage` 相等就跳过 `location.reload()`，而页面后续请求用的是内存里的 `window.CANYOU_DID`，永远是指纹值。
+  处理：`setDID = true` 时同时写 `localStorage` 与 `window.CANYOU_DID`；`false` 时两个位置任一不一致就补写并 `location.reload()`（`injected` 集合防循环）。`run-as rm -rf app_webview` 强制造出竞态后重开 WebView，直接落在工作区。
+  影响面：`app/WorkspaceActivity.kt` 与 `internal/webui/scripts/identity.js` 的配合；A3-4 的 did 桥接、A4-4 的 5.4。
+
+- **K-61 离线替身 `Cursor` 少一个 `moveToFirst`，把「真构建能过」的代码判成编译失败**
+  症状：同一次改动里 `check-android` 通过（真 `android.jar`），`check-kotlin` 却报 `SqlSession.kt:40:60: error: unresolved reference: moveToFirst`，`check-contract` 的 12 个对拍脚本连带全红。
+  根因：`tools/probe/kotlin-stub/android/database/Cursor.kt` 只声明了当时 `store/SqlSession.kt` 用过的方法；新代码新增 `rawQuery(...).use { it.moveToFirst() }` 后替身缺这个方法。
+  处理：替身补 `fun moveToFirst(): Boolean`（签名照 API 34）。今后凡是新增对 Android 框架 API 的调用，先确认替身已覆盖 —— 这是 K-54 同一条边界的两面：替身既可能拦不住真差异，也会把真能编译的调用判假。
+  影响面：`tools/probe/kotlin-stub/**`、`check-kotlin`/`check-contract`，以及所有直接调用框架 API 的提交。
+
+- **K-62 A0-3 的 gorilla 探针先记账后回 pong，让「ping-pong 双向」偶发失败**
+  症状：`check-all` 的 phase0-probe 偶发 `互通 ping-pong 双向（gorilla 客户端 → 本实现服务端）：go=全部通过 java=FAIL expect-pong -> 期望 pong，实际收到 close:1000`，单跑同一条命令时又通过。
+  根因：`tools/probe/wsclient/main.go` 的 ping handler 先 `p.push(ping)` 再 `WriteControl(pong)`；脚本线程被 `expect-ping` 唤醒后立刻 `send-close`，两个 goroutine 并发写，关闭帧偶尔抢在 pong 前面发出。
+  处理：改成先 `WriteControl(pong)` 再 `push(ping)`（与 `WsLite` 的 `OP_PING` 分支同序），随后连跑 6 次全过。
+  影响面：`tools/probe/wsclient`、`phase0-probe`，以及所有依赖「控制帧先回后记」的探针脚本。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A4-4 + A6-3（收尾：门禁与密码路径） | ①`check-all.ps1` 全量复跑暴露两处真问题：离线替身 `Cursor` 缺 `moveToFirst`（K-61：`check-android` 通过、`check-kotlin`/`check-contract` 全红）、A0-3 探针先记账后回 pong 导致 `ping-pong 双向` 偶发失败（K-62，gorilla 侧两个 goroutine 抢写），均已修②把 `app/build.gradle.kts` 的调试版本名回退从 `0.1.0` 改成 `dev`（与 PC `var Version = "dev"` 同字），重装 APK 后密码页显示 `Canyou 共享 · dev`，重拍 `android-gate.png`③补做密码页真实链路：面板设 `demo1234` → 无 did `GET /` 403 / 34 B、本机 did `GET /` 200 / 132 821 B（K-58 的免密登记在真密码下确实生效）、外部浏览器输对密码进目录页且 `allowed_devices` 新增 `Android-1`、新 did 发错误密码 `POST /gate/unlock` 403 且不新增记录、最后清空密码回到 `password_hash: ""` | `scripts\check-all.ps1` → `== 全部离线验证通过：6 步，总 1154.9 秒 ==`（check-pc 346.5s / check-contract 700.8s / check-version 2.2s / check-kotlin 48.6s / check-android 27.4s / phase0-probe 29.4s）；`tools\probe\run.ps1` 连跑 6 次 exit=0；`aapt2 dump badging` → `versionName='dev'` | 真机条目与 `A5-2` 仍待外部条件；坑位 K-61/K-62
+
+- **2026-12-01 | A4-4 + A6-3（模拟器实测） | 用 AVD `canyou34`（`pixel_5` / AOSP `android-34` default x86_64 / emulator 37.3.10 / WHPX / `-no-window -gpu swiftshader_indirect`）把清单能在模拟器上覆盖的部分跑完：①`adb install -r -g` 后 `am start` 确认无 `AndroidRuntime:E`，`dumpsys activity services` 为 `ShareService isForeground=true foregroundId=1 types=40000000`②面板停/启服务暴露出 K-57 并修复，复测 `GET /` 200 / 132823 B、`/ws/chat` 101③定位「自身免密登记失败: null」为 `NetworkOnMainThreadException`（K-58），改后台线程后 App 自身 did `GET /` 200、伪造 did 403 / 34 B④WebView 先弹系统浏览器（K-59），入口改 `127.0.0.1` 后留在 App 内⑤门禁页仍与 `identity.js` 抢 did（K-60），修复后清空 `app_webview` 再造竞态，直接进工作区⑥Node 24 全局 `WebSocket`（显式带 `Origin`，否则握手 `sameOrigin` 判 403）跑 `.toolchain/ws-guest.mjs`：`open/welcome/ready/presence` 后收到 `id=1` 回显，WebView 端同屏可见⑦`download_kv` 落 1 条 `kind=zip count=2 total=372`，下载记录页刷新仍在⑧拍 6 张图并按 §9 脱敏归档到 `docs/images/android-{panel-light,files,chat,downloads,gate,notification}.png`；`ui_night_mode` 切换确认原生面板固定浅色（`Theme.Material.Light.NoActionBar`），不产出深色面板 | `adb shell dumpsys activity services com.iserwa.canyou` → `isForeground=true`；`Invoke-WebRequest` 带 `X-Device-ID: d1924e35144ea32294b9bd1306` → `200 / 132823`；伪造 did（有密码时）→ `403 / 34`；`.toolchain/ws-guest.mjs` → `recv: {"type":"welcome"…}`、`recv: …"message"…"id":1…`；`sqlite3` 读设备 `chat.db`（`adb exec-out run-as … base64` 取回）→ `allowed_devices` 3 行、`download_kv` 1 条；6 张截图 82 905 ~ 213 451 B | 息屏 10 分钟、划卡存活、系统授权弹窗、真实 Wi-Fi/热点切换、软键盘遮挡、iOS Safari 与厂商浏览器仍需真机（`A4-4` 保持 `blocked`）；`A5-2` 仍待推 tag；坑位 K-56/K-57/K-58/K-59/K-60
 
 - **2026-12-01 | A1-1 + A1-2 + A5-1 + A5-3（安卓构建链路打通） | ①用本机 Gradle 8.7 生成 wrapper 三件套并入库（`gradlew` 在索引里 `100755`、`gradlew.bat`、`gradle-wrapper.jar`），保留仓库自带的 `gradle-wrapper.properties`；装 Android SDK（cmdline-tools + `platform-tools` + `platforms;android-34` + `build-tools;34.0.0`）②`android/settings.gradle.kts` 加可选 Maven 镜像开关（`CANYOU_*_MIRROR`，未设置时零影响）③按真构建报错把 `MainActivity` 5 处 `EditText.text =` 改成 `setText(...)`（K-54），`app/build.gradle.kts` 的 `syncWebuiAssets` 改挂 TaskProvider 修掉 release lint 缺依赖 ④新增 `scripts\check-android.ps1`（wrapper 交付物 → 找 JDK17 → 找 SDK → 真构建 → 解压 APK 按相对路径逐字节比对资产；工具链缺失打印 SKIP 且 exit 0），接进 `check-all.ps1` 作为第 5 步并重写头注释 ⑤`check-pc.ps1` 显式清除 `CANYOU_GATE_PREVIEW`/`CANYOU_BANDWIDTH_PREVIEW`/`CANYOU_UI_BROWSER`（残留值会让 `TestGateBrowserPreview` 真起服务、撞 `go test` 10 分钟超时）⑥`android.yml` 改用 `./gradlew` 并去掉固定 `gradle-version`（wrapper 已入库）⑦`android_version.ps1` 头注释按实测改成 `label 1.0.1.0` ⑧全量门禁首跑暴露两处真问题：替身缺 `setText(CharSequence)` 重载（K-54，`check-contract` 的 7 个 Kotlin 对拍编译失败）、`check-all` 的落日志方式在失败分支失效并联带停掉后续步骤（K-55），均已修 | `scripts\check-android.ps1 -Release` → `wrapper 交付物齐全`、`BUILD SUCCESSFUL`、`产物 app-debug.apk: 6.28 MB`、`前端资产比对：20 个，不一致 0 个`、`产物 app-release-unsigned.apk: 5.25 MB`、`Android 构建检查通过`、exit=0；CI 重放 → `aapt2 dump badging` 得 `versionCode='1000001' versionName='1.0.1.0'`；带临时 keystore 重构建 → `app-release.apk` 5 507 291 字节、`apksigner verify --print-certs` exit=0；修完 K-54/K-55 后全量门禁 `scripts\check-all.ps1` → `== 全部离线验证通过：6 步，总 992.9 秒 ==`、exit=0（check-pc 291.1s / check-contract 615.5s / check-version 2.1s / check-kotlin 43.5s / check-android 13.2s〔`BUILD SUCCESSFUL` + `前端资产比对：20 个，不一致 0 个`〕/ phase0-probe 27.4s），各步日志均已非空 | `A5-2` 仍需推 tag 才能证明出包；`A4-4`/`A6-3` 仍需真机；坑位 K-53（GitHub / Maven Central 不可用）、K-54（替身能力边界）、K-55（check-all 日志失利）
 

@@ -55,8 +55,12 @@ func newPeer(c *websocket.Conn) *peer {
 	p := &peer{conn: c, events: make(chan event, 64)}
 	c.SetReadLimit(readLimit)
 	c.SetPingHandler(func(data string) error {
+		// 先回 pong 再记账：脚本里 `expect-ping` 之后常常紧跟 `send-close`，回 pong 在读循环、
+		// 发 close 在脚本线程，先记账会让关闭帧偶尔抢在 pong 前面发出，对端就只看到 close
+		// 而看不到 pong（K-62 的偶发门禁失败）。顺序与 WsLite 的 OP_PING 分支保持一致。
+		err := c.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(controlWait))
 		p.push(event{kind: "ping", data: []byte(data)})
-		return c.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(controlWait))
+		return err
 	})
 	c.SetPongHandler(func(data string) error {
 		p.push(event{kind: "pong", data: []byte(data)})
