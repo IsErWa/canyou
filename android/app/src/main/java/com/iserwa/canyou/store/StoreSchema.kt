@@ -1,7 +1,8 @@
 package com.iserwa.canyou.store
 
 /**
- * 本地库的基本约定，对应 `git show 9b79629^:internal/storage/*.go`（旧 SQLite 版本，PLAN K-4）。
+ * 本地库的基本约定，对应 `git show 9b79629^:internal/storage` 下的 Go 源码（旧 SQLite 版本，PLAN K-4）。
+ * 注意：Kotlin 的块注释可嵌套，注释正文里不能出现斜杠紧跟星号的组合。
  *
  * PC 版现在用的 `chat.bbolt` 无法在 JVM 上打开，安卓侧一律新建 SQLite 库，不尝试兼容 bbolt 文件。
  * 建表 DDL 与迁移逻辑属于 A2-10，这里只固定「文件放哪、pragma 怎么设、版本怎么拦」。

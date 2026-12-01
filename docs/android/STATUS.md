@@ -6,8 +6,9 @@
 
 ## 当前焦点
 
-- 进行中：`A2-1`（HTTP 层已按 `tools/probe/java/HttpLite.java` 逐条转写成 Kotlin，**待编译回归**）；`A1-1` 仍在 `blocked`，`A1-2`..`A1-4` 在 `in-progress`。
-- 卡点：本机无 Android SDK、无 Gradle、无 kotlinc（实测见 K-8），因此 `android/` 下的 Kotlin 代码全部「已写未验证」。`A0-*` 已用 JDK 17 的 `javac`/`java` 以纯 JVM 方式跑完。
+- 进行中：`A2-6`（下一项：`ListApi`，来源 `share/listing.go`）；`A2-1`..`A2-5` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 另有与 Go 产物的字节级回归。
+- 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
+- 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
@@ -37,11 +38,11 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A2-1 | `HttpServer`/`HttpRequest`/`HttpResponse` | in-progress | 本次提交 | 已落地 `net/HttpServer.kt`、`HttpRequest.kt`、`HttpResponse.kt`、`HttpParser.kt`、`HttpStreams.kt`、`HttpProto.kt`（照 `HttpLite.java` 逐条转写，K-13 已改取第一个查询值）；**未编译**：无 Gradle/kotlinc（K-8），A0-2 回归待工具链就绪 | 2026-12-01 |
-| A2-2 | `MultipartStream` | pending | — | 与 Go 解析结果字段级一致 | — |
-| A2-3 | `RangeSpec` 与静态文件服务 | pending | — | `ETag`/`Last-Modified`/`Accept-Ranges` 与 Go 对齐 | — |
-| A2-4 | `TokenBucket` 双层限速 | pending | — | 与 Go `bandwidth` 同用例对照 | — |
-| A2-5 | `ZipStreamWriter` | pending | — | A0-1 扩展到 store/deflate 双模式 | — |
+| A2-1 | `HttpServer`/`HttpRequest`/`HttpResponse` | done | `faaadc7` | `scripts/check-kotlin.ps1` 编译通过（kotlinc 2.0.21，`-language-version 1.9`，JVM 17）；语义仍待 A0-2 报文夹具回归（需先能起服务）；K-13 已改取第一个查询值 | 2026-12-01 |
+| A2-2 | `MultipartStream` | done | `a44ca4f` | 编译通过；边扫边界边落盘（超 32 MiB 转临时文件）、preamble 1 MiB 上限、解析失败清理临时文件；字段口径照 `share/upload.go` | 2026-12-01 |
+| A2-3 | `RangeSpec` 与静态文件服务 | done | `26ede84` | 编译通过（本轮修掉 `checkIfMatch`/`checkIfNoneMatch` 的 `String?` 推断错误）；判定顺序、416/304/206、多区间 boundary 60 hex 照 `ProbeServer.java`（K-14） | 2026-12-01 |
+| A2-4 | `TokenBucket` 双层限速 | done | `a959a6b` | 编译通过；容量 `min(64 KiB, rate/10)`、单块 32 KiB、generation 防热更新补额度、5 分钟空闲清扫，全部照 `internal/bandwidth/limiter.go` | 2026-12-01 |
+| A2-5 | `ZipStreamWriter` | done | 本次提交 | `scripts/check-zip.ps1`：`store 产物与 Go 逐字节一致`（1286808 字节、长度预估相等）、补零分支同长、deflate 8/8 条回读一致 | 2026-12-01 |
 | A2-6 | `ListApi` | pending | — | `/api/list` JSON 与 fixtures 一致 | — |
 | A2-7 | `ZipApi` + 下载记录接入 | pending | — | `/zip` 字节级 parity + 记录落库 | — |
 | A2-8 | `UploadApi` | pending | — | 2 GB 上限、改名递增、无残留 | — |
@@ -157,6 +158,7 @@
   处理：AGP 8.x 需 JDK 17 —— 已确认可用 `~\.jdks\corretto-17.0.10`（另有 `graalvm-jdk-17.0.12`、`order_jdk-17.0.14`、`corretto-21.0.12.1`），构建前显式设 `$env:JAVA_HOME`，不要依赖 PATH。A1+ 必须先装 Android SDK + Gradle；纯 JVM 探针无需 Android SDK。
   影响面：`A1-1`（无法验证）、`A5-*`、CI 镜像选型。
   补充（2026-12-01）：`~/.gradle/wrapper/dists` 里只有 `gradle-7.1-bin`、`gradle-7.5.1-bin` 两个**未完成下载**（只有 `.part` 文件，没有真正的发行版），因此仍无可用 Gradle；`android/gradle/wrapper/gradle-wrapper.jar` 也是同样原因缺席，需装好 Gradle 后跑一次 `gradle wrapper` 生成。
+  补充（2026-12-01，二次实测）：**kotlinc 其实存在** —— `C:\Program Files\JetBrains\IntelliJ IDEA 2024.3.5\plugins\Kotlin\kotlinc\bin\kotlinc.bat`（kotlinc-jvm 2.0.21，可直接跑）。`scripts/check-kotlin.ps1` 用它做全量编译检查（`-jvm-target 17 -language-version 1.9`），并额外喂入 `tools/probe/kotlin-stub/BuildConfig.kt` 顶替 AGP 生成的类；`scripts/check-zip.ps1` 在此之上跑 A2-5 的 zip 字节级回归。**「已写未编译」不再是常态**，但 Gradle/AGP/SDK 仍缺，APK 构建与 Android API 可用性仍需真工具链。
 
 - **K-9 zip deflate 模式不能要求字节级 parity**
   症状：按「除时间戳外逐字节 diff 为空」验收 deflate 模式，会在不同运行时而失败。
@@ -248,11 +250,31 @@
   处理：回显失败一律忽略并 `return nil`（与 gorilla 默认 handler 的观感对齐）；A2-13 的关闭路径也要按这个口径写。
   影响面：`A2-13`、`A0-3`（`tools/probe/wsclient/main.go`）。
 
+- **K-24 Kotlin 块注释可嵌套，注释里的斜杠星号会吞结尾**
+  症状：`store/StoreSchema.kt` 的 KDoc 写了一处路径 `storage` 下的 Go 文件通配写法，编译直接报 `unclosed comment`，整份文件解析失败（A1 提交里就已潜伏，直到有了 kotlinc 才暴露）。
+  根因：Kotlin 的块注释按嵌套规则配对，注释正文里出现斜杠紧跟星号会新开一层注释，把外层结束符吃掉。
+  处理：注释正文一律避开该组合（用「storage 下的 Go 源码」这种写法）；`scripts/check-kotlin.ps1` 已把这类问题拦在提交前。
+  影响面：`android/` 全部 Kotlin 文件。
+
+- **K-25 `isNullOrEmpty()` 之后 `var buf = value` 仍推成可空**
+  症状：`HttpProto.checkIfMatch` 先 `if (value.isNullOrEmpty()) return`，下一行 `var buf = value` 里的 `buf` 仍是 `String?`，`buf.trim()` 编译报「only safe calls are allowed」。
+  根因：契约（contract）带来的智能转换不会随 `var` 的初始化推断往下传，K2 下稳定复现。
+  处理：先 `val raw = value ?: return COND_NONE` 再做判空与 `var buf = raw`；同类写法不要依赖 `isNullOrEmpty` 的契约。
+  影响面：`A2-3`（`HttpProto.checkIfMatch`/`checkIfNoneMatch`）。
+
+- **K-26 store 模式必须由写器自己兑现声明长度**
+  症状：store 的 `Content-Length` 是打包前算的，若写器按「读到多少写多少」输出，文件在收集后变短就会整包短一截，浏览器报网络错误。
+  根因：清单（`ZipEntrySpec.size`）与写入阶段的实际文件长度可能不一致（收集与写入间隔毫秒级，文件可能被删/改）。
+  处理：`ZipStreamWriter` 对 store 条目按声明大小写满：不足补零（CRC 同步更新）、超长截断；`scripts/check-zip.ps1` 用一条不存在的文件验证整包长度不变（K-11）。
+  影响面：`A2-5`、`A2-7`。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
 
-- **2026-12-01 | A2-1 | 落地 Kotlin HTTP 层 `net/{HttpServer,HttpRequest,HttpResponse,HttpParser,HttpStreams,HttpProto}.kt`：逐条转写已通过 A0-2 的 `HttpLite.java`（accept 循环、请求行/头部上限 64 KiB·100 行、chunked 与 Content-Length 解码、成帧三态、`Counting` 长度对账、keep-alive、hijack 清 soTimeout、abortAfter 走 RST、裸 400 断连收尾），并按 K-13 把 `queryParam` 改成取第一个值** | **未能验证**：本机无 Gradle/kotlinc（K-8），只做了逐行对读；转写中修掉一处 Java 侧隐患：查询串解码改为 `strictDecode`（`%` 后不是两位十六进制时整对丢弃，与 Go `ParseQuery` 一致） | 装好工具链后先 `./gradlew compileDebugKotlin`，再用 A0-2 报文夹具回归 | 2026-12-01 |
+- **2026-12-01 | A2-2..A2-5 + 工具链解锁 | ①`net/MultipartStream.kt`（边扫边界边落盘，超 32 MiB 转临时文件）②`share/{PathUtil,FileServer}.kt` + `net/HttpProto.kt` 的 Range/前置条件/MIME（静态文件服务照 `fs.go` 判定顺序）③`bandwidth/{RateLimiter,TokenBucket}.kt`（双层令牌桶、generation 防热更新、空闲清扫）④`zip/ZipStreamWriter.kt`（store/deflate、补零、zip64 边界拒绝）⑤发现 IntelliJ 自带 kotlinc，补 `scripts/check-kotlin.ps1` 与 `scripts/check-zip.ps1`，并在一次全量编译中修掉两个真实错误（`StoreSchema.kt` 块注释嵌套、`HttpProto` 两处 `String?` 推断）** | `powershell -ExecutionPolicy Bypass -File scripts\check-kotlin.ps1` → `Kotlin 编译检查通过`（exit=0，kotlinc 2.0.21 / JDK 17）；`powershell -ExecutionPolicy Bypass -File scripts\check-zip.ps1` → `长度预估: kotlin=1286808 go=1286808`、`store 产物与 Go 逐字节一致`、`补零分支: 长度 1286808`、`deflate 回读: 8/8`、`store 回读: 8/8`，exit=0 | 无。坑位见 K-24/K-25/K-26；`assembleDebug` 仍待 Gradle/SDK（K-8）
+
+- **2026-12-01 | A2-1 | 落地 Kotlin HTTP 层 `net/{HttpServer,HttpRequest,HttpResponse,HttpParser,HttpStreams,HttpProto}.kt`：逐条转写已通过 A0-2 的 `HttpLite.java`（accept 循环、请求行/头部上限 64 KiB·100 行、chunked 与 Content-Length 解码、成帧三态、`Counting` 长度对账、keep-alive、hijack 清 soTimeout、abortAfter 走 RST、裸 400 断连收尾），并按 K-13 把 `queryParam` 改成取第一个值** | **未能验证**：本机无 Gradle/kotlinc（K-8），只做了逐行对读；转写中修掉一处 Java 侧隐患：查询串解码改为 `strictDecode`（`%` 后不是两位十六进制时整对丢弃，与 Go `ParseQuery` 一致） | 已由后续提交的 `scripts/check-kotlin.ps1` 补上编译验证（通过）；A0-2 报文回归仍待能起服务 | 2026-12-01 |
 
 - **2026-12-01 | A1-1..A1-4 | 落地 `android/` Gradle 工程骨架（AGP 8.5.2 + Gradle 8.7 + Kotlin 1.9.24、版本目录 `gradle/libs.versions.toml`）、`app` 模块（manifest / res / proguard / 本地化 .gitignore）、`syncWebuiAssets` 同步任务、六层包 `app/api/net/ws/zip/store`、ZXing `core` 依赖** | **未能验证构建**：`gradle`/`kotlinc`/`adb`/`sdkmanager` 均不存在，`ANDROID_HOME` 为空，`~/.gradle/wrapper/dists` 里只有两个未完成的 `.part`（K-8 补充）；已核对：骨架文件均已写入，源目录 `internal/webui` 零改动 | `A1-1` 记 `blocked`；`A1-2`/`A1-3`/`A1-4` 记 `in-progress`。装好 SDK 后按「当前焦点」的解锁步骤一次跑通（含 `gradle wrapper` 生成 `gradle-wrapper.jar`）
 

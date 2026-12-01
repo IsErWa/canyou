@@ -215,8 +215,9 @@ internal object HttpProto {
 
     /** 无 If-Match 即 condNone；有头但响应没 ETag 时永不匹配 → condFalse（FileServer 从不发 ETag） */
     fun checkIfMatch(value: String?, responseEtag: String?): Int {
-        if (value.isNullOrEmpty()) return COND_NONE
-        var buf = value
+        val raw = value ?: return COND_NONE
+        if (raw.isEmpty()) return COND_NONE
+        var buf = raw
         while (true) {
             buf = buf.trim()
             if (buf.isEmpty()) break
@@ -247,8 +248,9 @@ internal object HttpProto {
         !b.isNullOrEmpty() && stripWeak(a) == stripWeak(b)
 
     fun checkIfNoneMatch(value: String?, responseEtag: String?): Int {
-        if (value.isNullOrEmpty()) return COND_NONE
-        var buf = value
+        val raw = value ?: return COND_NONE
+        if (raw.isEmpty()) return COND_NONE
+        var buf = raw
         while (true) {
             buf = buf.trim()
             if (buf.isEmpty()) break
