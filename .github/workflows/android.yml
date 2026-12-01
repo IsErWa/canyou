@@ -65,8 +65,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          # 仓库里没有 gradle-wrapper.jar（见 STATUS K-8），CI 直接用同版本的 Gradle
-          gradle-version: "8.7"
+          # wrapper 已入库（A1-1）：Gradle 版本以 gradle-wrapper.properties 为准，
+          # 这个 action 只负责缓存；不再单独指定 gradle-version，否则本地与 CI 可能跑不同版本。
+          cache-read-only: false
 
       - name: 注入版本号
         shell: pwsh
@@ -94,7 +95,7 @@ jobs:
           CANYOU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           CANYOU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           CANYOU_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: 校验签名并重命名产物
         shell: pwsh

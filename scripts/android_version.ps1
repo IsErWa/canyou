@@ -1,11 +1,10 @@
 ﻿# A5-1 安卓版本注入：把 PC 的 VER 归一规则原样搬到 APK 的 versionName / versionCode。
 #
 # 归一规则与 scripts\stamp_version.ps1 **完全一致**（同一段正则、同一套 Trim/去引号/'dev' 回退）：
-#   v1.0.1          → label 1.0.1
-#   " v1.0.1 "      → label 1.0.1（Trim + Trim('"')）
+#   v1.0.1          → label 1.0.1.0（与 PC 的四段 ProductVersion 对齐）
 #   v1.0.1-rc1      → label 1.0.1-rc1（带预发布后缀时保留原样，只去前导 v）
 #   dev（或空串归一后）→ label dev
-# 由 scripts\check-version.ps1 对多个样本与 stamp_version.ps1 逐条对拍。
+# 由 scripts\check-version.ps1 对 11 个样本与 stamp_version.ps1 逐条对拍。
 #
 # 产物：android\version.properties（Gradle 读取；不入库，见 android\.gitignore）
 #   versionName=1.0.1        ← PC 的 StringFileInfo.ProductVersion（label）
