@@ -6,7 +6,8 @@
 
 ## 当前焦点
 
-- 进行中：`A2-13` 已完成（`chat/{ChatManager,ChatRoom,ChatEvents,ChatInput}` + `ws/WsConn` + `store/{Messages,SqliteMessageStore}`，来源 `internal/chat/chat.go` 与 gorilla v1.5.3）；下一项 `A2-14`（`AppConfig`），随后 `A2-15`/`A2-16` 收尾 Phase 2。`A2-1`..`A2-13` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6`..`A2-9` 与 `A2-13` 各有 Go oracle 逐行对拍、`A2-10` 有内存模型与真 SQLite 的双引擎快照对拍、`A2-11`/`A2-12` 有门禁 HTTP 与设备规则的双引擎对拍（真实 `gate.Wrap` + bbolt 落库结果）。
+- 进行中：**Phase 2 服务端移植收官** —— `A2-1`..`A2-16` 全部 `done`。本轮补齐最后三项：`A2-14`（`config/AppConfig.kt`）、`A2-15`（`net/NetInfo.kt`）、`A2-16`（`api/{IndexRenderer,MiniTemplate,WebAssets}.kt`），三者都有 Go oracle 逐行对拍：`check-config.ps1` 140 行、`check-netinfo.ps1` 24 行 + 8 项合成网卡自检、`check-webui.ps1` 52 行 + 26 个 HTML 产物**逐字节**相同。下一项进 Phase 3（`A3-1` `ShareService`）。
+- 验证基线（2026-12-01）：12 个脚本全绿 —— `check-kotlin`、`check-chat` 346、`check-gate` 348、`check-sql` 74、`check-downloads` 328、`check-list` 134、`check-zip`、`check-zipdl` 290、`check-upload` 208、`check-config` 140、`check-netinfo` 24、`check-webui` 52；`go build ./...`/`go vet ./...` 退出码 0。
 - 尚未装配路由：`api/ApiRoutes` 目前只有路径常量，把 `HttpServer` + `gate.Wrap` + 各 `*Api` + `ChatManager` 组合成真服务的「路由装配」仍属 A3-1（`ShareService` 起服务时落地）。`A2-13` 的「WS 集成」指 `/ws/chat` 的握手与连接接管，已由 `ChatManager.serveWebSocket` 完成并对拍验证。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
@@ -52,9 +53,9 @@
 | A2-11 | `GateApi` | done | 81ed2bb | `scripts/check-gate.ps1`：`对拍通过：348 行完全一致`；覆盖 `check` 不新增、`theme` 不补建、密码错 403、未授权导航出密码页而接口 403、`did` 取值顺序（header → 多个 `?did=` 从后往前 → `?id=`）、`favicon.ico` 直通、`Cache-Control: no-store`、非法 JSON/顶层 `null`、键序 `allowed`<`did`<`id`<`name`<`ok`<`theme`、`requiresPassword` 随密码开关 | 2026-12-01 |
 | A2-12 | `DeviceRules` | done | 81ed2bb | 同一脚本的规则步骤：名称 1–32 rune/控制字符/合法 UTF-8、`did` 8–64 位小写十六进制、`sanitizeName` 去控制字符与 32 字截断、`stripIPTails`+`WithIPTail`（含 IPv6 不加尾段、非 ASCII 数字）、`PeerIP`、8 种头像色 | 2026-12-01 |
 | A2-13 | `ChatRoom` + WS 集成 | done | a446416 | `scripts/check-chat.ps1`：`对拍通过：346 行完全一致`（真 `chat.Manager` + `httptest` 真监听 + 手写帧客户端 vs `ChatManager` + `HttpServer` + 独立手写帧客户端）；覆盖未开启 403、8 种握手拒绝、welcome/history/ready/presence、message/坏 JSON/大小写键/全空白、rename/color 与写回门禁、hide/delete/read/visible/retention、requestId 过长/201 条 ids/未知 type/顶层数组、随机 id 连接、关闭回声与 left 广播、重连权威名、未掩码帧 1002、超 16 KiB 帧 1009、disable 后 403 | 2026-12-01 |
-| A2-14 | `AppConfig` | pending | — | 默认值与非法值归一对齐 PC | — |
-| A2-15 | `NetInfo` | pending | — | 接口优先级与排除表生效 | — |
-| A2-16 | `IndexRenderer` | pending | — | 产出 HTML 与 Go 渲染结果 diff 为空 | — |
+| A2-14 | `AppConfig` | done | — | `scripts/check-config.ps1`：`对拍通过：140 行完全一致`；覆盖默认端口 8080、`zip_mode` 归一（含空串 / `Deflate` / `garbage`）、四项限速默认 10 MB/s 与 0 不限、密码明文 + SHA-256 hex 并存、`Save` 的 `MarshalIndent` 字节形状、`json.Unmarshal` 的 `checkValid` 先行（语法错零赋值 / 类型错部分赋值 / 顶层 `null` / 重复键后值赢 / 大小写不敏感键）；文件缺失时提前返回（K-47） | 2026-12-01 |
+| A2-15 | `NetInfo` | done | — | `scripts/check-netinfo.ps1`：`对拍通过：24 行完全一致`（`PreferredIPIndex`：原选择优先、失效回 0、空回 -1）+ `selfcheck ok: 8 项`（安卓命名的排除表 `dummy/ifb/tun/p2p/rmnet`、`wlan/ap/swlan/rndis` 优先级、链路本地与非法地址丢弃、同 rank 内按 IP 字节序、空扫描、当前网络优先、PC 形网卡序）；真实网卡扫描无法跨语言逐行比（K-46） | 2026-12-01 |
+| A2-16 | `IndexRenderer` | done | — | `scripts/check-webui.ps1`：`对拍通过：52 行完全一致、26 个 HTML 逐字节相同`；9 例 `files.html`（四种开关组合、空版本回 `dev`、`<b>&"'`+=</b>`、CJK/emoji、空 IP、IPv6 尾段）与 17 例 `gate.html`（站内路径 / `//evil.com` / `http://` / 相对路径 / 引号 / 反引号 / 尖括号 / 空格 / 反斜杠 / 换行 / CJK 带 `&`），先逐行比 `len` + `sha256`、再逐文件比字节；两套转义语义见 K-48 | 2026-12-01 |
 
 ### Phase 3 安卓外壳
 
@@ -383,9 +384,39 @@
   处理：`ChatRoom.handle` 按 Go 的分支写；`chatcases.txt` 里故意在 `read` 之后紧接 `drain`（期望只有 `none`）把这条锁住。
   影响面：`A2-13`、`A4-2`。
 
+- **K-46 真实网卡扫描无法跨语言逐行对拍**
+  症状：同一台 Windows 上，Go 的 `netinfo.ScanLANIPv4()` 只看到 `Wi-Fi / 192.168.1.42`，JVM 的 `NetInfo.scanLANIPv4()` 却看到 `wlan0 / 192.168.1.42` 与 `eth13 / 172.20.128.1`，两边连行数都对不上。
+  根因：Go 的 `net.Interfaces()` 在 Windows 返回网卡**友好名**（`Wi-Fi`），JVM 的 `NetworkInterface.getName()` 返回**设备名**（`wlan0`）；安卓上只有设备名，而 PC 的过滤与排序规则建立在名字上（虚拟网卡关键字、`PreferredIPIndex` 的选中项比对）。
+  处理：`check-netinfo.ps1` 只对拍不依赖网卡名的 `netinfo.PreferredIPIndex`（24 行）；过滤 / 优先级 / 排序改用 `NetInfoCheck` 的 8 项**合成网卡自检**（安卓命名），任一项失败即 `exit 1`。
+  影响面：`A2-15`、`A4-2`。
+
+- **K-47 配置文件缺失时 `zip_mode` 是空串，不是 `store`**
+  症状：按文档写的「默认 store」实现，新装机器第一次读配置就与 Go 差一个字段。
+  根因：`LoadAppConfig` 在文件不存在 / 读失败时**提前 return**，早于端口与 `zip_mode` 的归一；只有「文件在但内容损坏」才会走到归一（`store`）。
+  处理：`AppConfigStore.load()` 文件缺失回 `newInstall()`（端口默认、限速默认、`zipMode = ""`），`AppConfigJson.decode()` 负责归一；对拍清单专门放了 `zip_mode` 空串 / `Deflate` / `garbage` 三种。
+  影响面：`A2-14`、`A3-1` 的配置读取。
+
+- **K-48 `html/template` 不转 `=` 与反引号，多转一个字符整页就对不上**
+  症状：`files.html` 渲染成 141144 字节而 Go 是 141120 字节，首个差异点落在 `&amp;` 之后的那个反引号。
+  根因：`html/template` 的文本节点与**带引号**属性值共用 `htmlReplacementTable`（只转 NUL / `"` / `&` / `'` / `+` / `<` / `>`）；`=` 与反引号只出现在「不带引号的属性值」用的 `htmlNospaceReplacementTable` 里。`gate.html` 走 `text/template`，动态值由 `HTMLEscapeString` 先转好（不转 `+` / `=` / 反引号）。
+  处理：`MiniTemplate.htmlEscape`（html 语义）与 `htmlEscapeText`（text 语义）分成两张表；`check-webui.ps1` 除比 `len` + `sha256` 外还逐文件比字节，差异时直接报首个差异偏移（摘要相同不代表内容相同）。
+  影响面：`A2-16`、以后任何改 `internal/webui/templates` 的提交。
+
+- **K-49 含中文的 `.ps1` 必须带 UTF-8 BOM**
+  症状：`powershell -File scripts\check-config.ps1` 报 `The string is missing the terminator`，行号指向文件末尾，肉眼完全正常。
+  根因：PowerShell 5.1 对无 BOM 的脚本按 ANSI 代码页（本机 GBK）解码，中文字符的字节被拆开后引号配对错乱。
+  处理：新建脚本后立刻补 BOM —— `[IO.File]::WriteAllText($p, [IO.File]::ReadAllText($p,[Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true))`，并核对前三字节是 `EF BB BF`。
+  影响面：`scripts/*.ps1`（现有脚本均已有 BOM）。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-16 | ①`api/WebAssets.kt`（`WebAssets` 接口 + `DirectoryAssets`（桌面探针直接读源码目录）+ `MapAssets`；`WebAssetLists` 的 `STYLES`/`SCRIPTS` 白名单与顺序照 `render.go` 顶部两张表，`theme-bootstrap.js` 与 `theme.css` 必须最先）②`api/MiniTemplate.kt`（`{{define}}`/`{{template}}`/`{{if .字段}}`/`{{.字段}}`/`{{style}}`/`{{script}}` 的极小子集，遇到不认识的动作**报错**而不是跳过；`htmlEscape` 与 `htmlEscapeText` 两张转义表分开）③`api/IndexRenderer.kt`（`FilesData`、`renderFiles`、`renderGate` + `displayVersion`/`safeInternalTarget`/`jsonString`）④对拍链路 `tools/probe/gowebui`（真 `webui.RenderFiles`/`RenderGate`，26 例，写 HTML 产物并报告 `len` + `sha256`）、`tools/probe/kotlin-webuicheck`、`scripts/check-webui.ps1`（报告逐行 + 产物逐字节）** | `powershell -ExecutionPolicy Bypass -File scripts\check-webui.ps1` → `对拍通过：52 行完全一致、26 个 HTML 逐字节相同`，exit=0。首轮暴露 24 字节差异并定位到 `htmlEscape` 多转了 `=` 与反引号（K-48），改完即通过。回归：12 个脚本全绿，`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-48、K-49；Phase 2 收官，下一步 Phase 3 的 `A3-1`
+
+- **2026-12-01 | A2-15 | ①`net/NetInfo.kt`（`LanAddress`/`AdapterFacts`/`NetInfo(enumerate, activeNames)`：`scanLANIPv4`/`preferredIndex`/`isActiveInterface`/`lanIPv4AddressesOf`/`isVirtualAdapterName`/`isAndroidExcludedName`/`rankOf`/`parseIpv4`/`systemAdapters`；`ANDROID_EXCLUDES` 与 `LAN_PREFIXES` 照 PLAN §6.2，另保留 PC 的 10 个虚拟网卡关键字）②对拍链路 `tools/probe/gonetinfo`（只对拍 `netinfo.PreferredIPIndex`）+ `tools/probe/kotlin-netinfocheck`（另跑 8 项合成网卡自检）+ `scripts/check-netinfo.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-netinfo.ps1` → `对拍通过：24 行完全一致`、`selfcheck ok: 8 项`，exit=0。自检抓出两个真 bug：链路本地判定写成 `0xA9FEA9FE..0xA9FEFFFF`（漏掉 169.254.0.0–169.254.169.253）、同 rank 排序断言写错（末位应是 `eth9`），均已修正 | 无。坑位 K-46（Go 友好名 vs JVM 设备名）；下一步 A2-16
+
+- **2026-12-01 | A2-14 | ①`config/AppConfig.kt`（`BandwidthLimits` 四项默认 10 MB/s、0 不限、任一项失败一起清零；`AppConfigJson` 迷你解码器照 `json.Unmarshal` 的 `checkValid` 先行；`AppConfigStore` 的 `load`/`save`/`validate`，路径落在 App 私有目录）②对拍链路 `tools/probe/goconfig`（真 `config.LoadAppConfig`/`Save`，`-dbhome` 隔离目录）+ `tools/probe/kotlin-configcheck` + `scripts/check-config.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-config.ps1` → `对拍通过：140 行完全一致`，exit=0。覆盖新装（`zip_mode` 空串）、损坏 JSON（归一 `store`）、`zip_mode` 三种非法值、负值 / 越界 / `null` 限速、密码明暗文并存、`Save` 的 `MarshalIndent` 字节形状。三处按实测定稿的语义差异：文件缺失提前返回（K-47）、`readInteger` 取负号、`fill` 检尾随内容 | 无。坑位 K-47、K-49；下一步 A2-15
 
 - **2026-12-01 | A2-13 | ①`chat/ChatEvents.kt`（`ChatEvent` 字段与顺序照 `chatEvent`：`type,action,time,devices,clientId,no,color,name,ip,message,messages,ids,limit,oldestId,unread,visibleLimit,lastRead,error,requestId`，`type`/`color` 无 omitempty，输出复用 `GoJsonWriter`）②`chat/ChatInput.kt`（`chatInput` 的迷你解码器，沿用 K-40 口径：键名大小写不敏感、`null` 保持零值、尾随内容非法、int 拒绝小数/指数/溢出、代理对合并）③`chat/ChatRoom.kt`（单线程命令队列 + 每连接读写两条 pump、64 连接上限、send 队列 64 满回 1013、welcome→history 100 条/帧→ready→25s ping、读超时 65s、16 KiB 上限、关房间 4001、UTF-8 字节序排设备）④`chat/ChatManager.kt`（`serveWebSocket` 全序：no-store→405→403→随机 12 字节 id→合法 `?id=`→门禁权威名→`?name=`→IP 兜底→`DeviceMeta`→握手校验（connection→upgrade→method→version→origin→key，拒绝分支补 `Sec-Websocket-Version: 13`）→裸写 101→交给 `WsConn`）⑤`ws/WsConn.kt` 补 `closeSent`/`ErrCloseSent`（K-42）⑥`store/Messages.kt` + `store/SqliteMessageStore.kt`（`MessageStore` 抽象；`chat_state`/`chat_hidden` 两表按需补建，不占 `user_version`；读历史按 did 回填 no/color；id 单调；保留默认 1000）⑦对拍链路 `tools/probe/gochat`（真 `chat.Manager` + `httptest` 真监听 + 手写帧客户端）、`tools/probe/kotlin-chatcheck`（客户端是另一份独立手写帧实现，避免自己验自己）、`scripts/check-chat.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-chat.ps1` → `对拍通过：346 行完全一致`，exit=0。覆盖：未开启 403、8 种握手拒绝（POST/PUT/缺 upgrade/版本 8/跨源/缺 key/版本对但缺 key）、welcome→history→ready→presence、message/坏 JSON/大小写键/全空白、rename/color 广播与写回门禁、hide/delete/read/visible/retention、requestId 过长、201 条 ids、未知 type、顶层数组、随机 id 连接、关闭回声与 left 广播、重连权威名覆盖 URL name、未掩码帧 1002、超 16 KiB 帧 1009、disable 后 403。回归：`check-kotlin.ps1` 通过，`check-gate.ps1` 348、`check-sql.ps1` 74、`check-downloads.ps1` 328、`check-list.ps1` 134、`check-zipdl.ps1` 290、`check-upload.ps1` 208、`check-zip.ps1` 全部完全一致，`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-42（关闭帧只能一次）、K-43（握手 0/0 与历史 -1）、K-44（id 单调 + 保留 1000）、K-45（`read` 不回执 / `retention` 回 `settings`）；路由装配留待 A3-1；下一步 A2-14
 
