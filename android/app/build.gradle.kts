@@ -17,6 +17,11 @@ val syncWebuiAssets = tasks.register<Sync>("syncWebuiAssets") {
     from(webuiSource.dir("templates")) { into("webui/templates") }
     from(webuiSource.dir("styles")) { into("webui/styles") }
     from(webuiSource.dir("scripts")) { into("webui/scripts") }
+    // A3-1：/favicon.ico 由 ShareServer 直接吐字节，PC 那份由 go:embed 打进 exe，这里拷进 assets
+    from(rootProject.layout.projectDirectory.file("../internal/assets/favicon-128x128.ico")) {
+        into("webui")
+        rename { "favicon.ico" }
+    }
     into(webuiAssetsDir)
 }
 
@@ -64,6 +69,8 @@ tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configure
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    // A3-4 第 5 条：新标签页预览（PDF/HTML/文本）交给 Custom Tabs
+    implementation(libs.androidx.browser)
     implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }

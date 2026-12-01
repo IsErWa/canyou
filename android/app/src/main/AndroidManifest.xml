@@ -1,14 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A1 只放可编译的空壳：Activity、前台服务、权限与 WebView 配置在 Phase 3 补齐（A3-1..A3-6）。 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!--
+  A3-2：权限与组件。
+  - MANAGE_EXTERNAL_STORAGE：Google Play 的「所有文件访问」，共享需要读整个用户选的目录；
+  - READ_EXTERNAL_STORAGE：仅 29（Android 10）用，30 起由 MANAGE_EXTERNAL_STORAGE 覆盖；
+  - POST_NOTIFICATIONS：33 起通知要运行时授权，常驻通知是前台服务的前提；
+  - FOREGROUND_SERVICE_SPECIAL_USE：34 起前台服务必须声明具体类型，本服务属于「局域网文件共享」；
+  - usesCleartextTraffic：服务是明文 HTTP（局域网内没有 TLS），WebView 与本机请求都靠它。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:allowBackup="false"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Canyou" />
+        android:theme="@style/Theme.Canyou"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".app.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 与系统浏览器等价的内置浏览器：固定打开本机服务，不需要（也不应该）被外部拉起 -->
+        <activity
+            android:name=".app.WorkspaceActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <service
+            android:name=".app.ShareService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="lan-file-share-server" />
+        </service>
+
+    </application>
 
 </manifest>

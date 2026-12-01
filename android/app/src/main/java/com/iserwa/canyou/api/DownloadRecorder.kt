@@ -73,6 +73,9 @@ class DownloadRecorder(
     /** 该设备当前在途的传输数量，供面板徽标与「下载中」统计 */
     fun activeCount(did: String): Int = synchronized(lock) { active.values.count { it.did == did } }
 
+    /** 全设备在途数（安卓通知栏用）：不分 did 的求和，与 [activeCount] 同一张表 */
+    fun activeTotal(): Int = synchronized(lock) { active.size }
+
     /** 注销在途登记；[complete] 里调用，幂等 */
     private fun retire(id: Long) {
         synchronized(lock) { active.remove(id) }

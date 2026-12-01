@@ -2,11 +2,14 @@
 agp = "8.5.2"
 kotlin = "1.9.24"
 coreKtx = "1.13.1"
+browser = "1.8.0"
 zxing = "3.5.3"
 junit = "4.13.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+# Custom Tabs（A3-4 第 5 条）：只用 androidx.browser 的 CustomTabsIntent，不引入其它组件
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
 # 二维码只用 ZXing 的纯 Java core（约 0.5 MB），不引入任何 CameraX / AndroidX Camera artifact
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
