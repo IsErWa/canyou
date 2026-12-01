@@ -8,7 +8,7 @@
 
 - 进行中：**Phase 4/5/6 收口** —— `A4-1`/`A4-2`/`A4-5`、`A5-1`/`A5-2`/`A5-3`、`A6-1`/`A6-2` 已落地；`A4-3` 取得 Chrome 158 与 Edge 158（同为 Chromium 内核）真实浏览器证据；`A4-4`（真机手测）与 `A6-3`（安卓截图）已把清单写成 [`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)，但本机无安卓设备，仍记 `blocked`。
 - 契约已制度化：`contract/` 是 Go 侧事实标准（9 个用例集、43 个文件 + `manifest.json`；参考 zip 1 286 808 字节只记 sha256，不入库）。`scripts\record-contract.ps1` 重录，`scripts\check-contract.ps1` 两段校验（重录漂移守卫 + 8 个契约对拍 + 4 个回归脚本），末行 `== 契约回归通过 ==`。**改 PC 行为必须同提交重录**（PLAN §8）。
-- 一条命令跑完：`scripts\check-pc.ps1`（`go build`/`vet`/`test` + `git diff go-pc -- internal cmd tests go.mod go.sum` 必须为空）、`scripts\check-contract.ps1`、`scripts\check-version.ps1`（PC `stamp_version.ps1` ↔ `android_version.ps1` 11 个样本对拍）、`scripts\check-kotlin.ps1`。
+- 一条命令跑完：`powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1`（依次跑 `check-pc` → `check-contract` → `check-version` → `check-kotlin` → `tools\probe\run.ps1`，末行 `== 全部离线验证通过 ==`；两项都可单独跑）。单项含义：`check-pc.ps1`（`go build`/`vet`/`test` + `git diff go-pc -- internal cmd tests go.mod go.sum` 必须为空）、`check-contract.ps1`（契约漂移 + 双端对拍）、`check-version.ps1`（版本归一 11 个样本）、`check-kotlin.ps1`（全量编译）。
 - 浏览器矩阵（A4-3）：`CANYOU_GATE_PREVIEW=1` 起 18082 预览、headless Chromium 起 19222 CDP，`CANYOU_UI_BROWSER=1 go test ./tests/integration -run TestResponsiveBrowser` → Edge `PASS (52.67s)`、Chrome `PASS (52.29s)`，截图落在 `dist/screenshots`。Safari 需 iOS 设备，未覆盖（A4-4 一并记录）。
 - 工具链现状（K-8 补充）：**kotlinc 可用**，可把 `android/app/src/main/java` + `tools/probe/kotlin-stub`（Android API 声明替身）+ 探针一起编译；Gradle / AGP / Android SDK 仍缺，`assembleDebug`/`assembleRelease` 与真机行为不可验证，`.github/workflows/android.yml` 也从未触发过。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
@@ -76,7 +76,7 @@
 | A4-1 | 录制 `contract/` fixtures | done | `01e2669` | `scripts\record-contract.ps1`：9 个用例集（list/zipdl/upload/downloads/gate/chat/config/webui/zip）→ `contract/<case>/{cases,oracle}.txt` + 26 份 HTML + `manifest.json`，共 43 个文件；PC 业务代码零改动（`git diff go-pc` 为空）。重录两次逐字节一致（`漂移检查通过：43 个文件逐字节一致，参考 zip 摘要一致`） | 2026-12-01 |
 | A4-2 | 双端 diff 回归 | done | `01e2669` | `scripts\check-contract.ps1 -ParityOnly` → `== 契约回归通过 ==`：8 个契约对拍逐个 `Kotlin 与契约一致`（list 134 / zipdl 290 / upload 208 / downloads 328 / gate 348 / chat 346 / config 140 / webui 52 行 + 26 HTML），4 个回归脚本 `通过`（zip/sql/server/app）。差异归一化口径见 K-31（权限位）、K-34（OS 错误文本）、K-37（时间戳） | 2026-12-01 |
 | A4-3 | 浏览器矩阵 | done | `ae075d7` | headless Chromium 19222 + 门禁预览 18082：Edge 158 `--- PASS: TestResponsiveBrowser (52.67s)`、Chrome 158 `--- PASS: TestResponsiveBrowser (52.29s)`；覆盖 1440×900/1100×800/1024×768/768×1024/390×844/360×640/844×390、深浅色、面板平级导航、上传反馈、媒体释放、断线重连，截图落 `dist/screenshots`。Safari/iOS 无设备，随 A4-4 未覆盖 | 2026-12-01 |
-| A4-4 | 真机手测清单 | blocked | 本提交 | 可执行清单已落地：[`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)（10 节 60+ 条，覆盖 PLAN §6.5 全表 + A3 真机项 + 浏览器矩阵 + 截图归档 + 取证命令）。**执行受阻**：本机无安卓设备与 `adb`（K-8），60+ 条均为待执行 | 2026-12-01 |
+| A4-4 | 真机手测清单 | blocked | `9204cc1` | 可执行清单已落地：[`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)（10 节 60+ 条，覆盖 PLAN §6.5 全表 + A3 真机项 + 浏览器矩阵 + 截图归档 + 取证命令）。**执行受阻**：本机无安卓设备与 `adb`（K-8），60+ 条均为待执行 | 2026-12-01 |
 | A4-5 | PC 侧回归守卫 | done | `83e5717` | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿，且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
 
 ### Phase 5 构建与发布
@@ -238,8 +238,8 @@
 - **K-21 读上限的 1009 关闭帧会被 RST 吞掉**
   症状：同一用例在一侧观察到 `close:1009`，另一侧只看到 `readerr`。
   根因：超限时 gorilla 只发 1009 就返回，载荷留在接收缓冲里，随后 `close` 触发 RST，把刚发出的 1009 一起丢掉。这是 TCP 层噪声，不是协议差异。
-  处理：探针改成「只发声明 17000 字节的帧头、不发载荷」，两端都稳定看到 1009；正式实现仍要照 gorilla「先发 1009 再断」。
-  影响面：`A0-3`、`A2-13`。
+  处理：①断言归属分清 —— 「本实现收到超限帧必须发 1009」只由方向一（gorilla 客户端 → 本实现服务端，`expect-close:1009`）与非法帧矩阵的 1009 用例负责；②方向二（本实现客户端 → gorilla 服务端）改用新动词 `expect-close-or-readerr:1009`，看到 1009 或 RST 都算过（对端行为不是我们要对齐的东西）；③正式实现仍照 gorilla「先发 1009 再断」。改完连跑两次 `tools\probe\run.ps1` → `WS 比对: 102 项通过 / 0 项不一致`，`PHASE 0: 已接入探针全部通过`。
+  影响面：`A0-3`、`A2-13`、`tools/probe/java/WsProbe.java`。
 
 - **K-22 hijack 之后连接归处理器，且要清掉读超时**
   症状：WebSocket 一升级就立刻 `readerr`；或者会话 20 秒后无故断开。
@@ -430,6 +430,8 @@
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | 验证入口 + K-21 复修 | ①新增 `scripts/check-all.ps1`：一条命令依次跑 `check-pc` → `check-contract` → `check-version` → `check-kotlin` → `tools\probe\run.ps1`，每步输出落 `tools\probe\out\check-all\*.log`，失败时打日志尾部并汇总 exit 1；`-SkipContract`/`-SkipProbe` 可跳过长项 ②首跑发现 `phase0-probe` 1 项失败：`互通 超读上限发 1009（本实现客户端 → gorilla 服务端）` 只看到 `readerr`（K-21 的 RST 吞 1009）；按 K-21 拆断言：方向二改用新动词 `expect-close-or-readerr:1009`（看到 1009 或 RST 都算过），「本实现必须发 1009」由方向一与非法帧矩阵断言 | `check-all.ps1` 首跑：前 4 步全过（总 972.8 秒）；修完 K-21 后 `tools\probe\run.ps1` 连跑两次均 `WS 比对: 102 项通过 / 0 项不一致`、`PHASE 0: 已接入探针全部通过`、exit=0 | check-all 全量复跑作为收尾门禁；`assembleRelease`/真机项仍 blocked
 
 - **2026-12-01 | A6-1 + A6-2 + A5-1..A5-3 + A4-5 | ①`README.md`/`README.en.md` 同步新增安卓小节（内核、前端共享、前台服务、权限、构建、tag、产物名、签名变量）+ 系统要求/技术栈/项目结构三处对齐 ②`docs/android/DIFFERENCES.md` 7 节差异清单（含「明确不允许的差异」）③`scripts/android_version.ps1`（复用 PC 归一正则，输出 `android/version.properties` 的 `versionName`/`versionCode`/`releaseVersion`；引入 `releaseVersion` 是因为 PC 的 `VERFILE` 写的是带 `v` 前缀的原值）④`scripts/check-version.ps1`（临时镜像里跑 PC `stamp_version.ps1` 与安卓脚本对拍）⑤`app/build.gradle.kts` 读 `version.properties` 注入版本 + 四变量齐全才注册 release 签名，`android/.gitignore` 忽略密钥与版本文件 ⑥`.github/workflows/android.yml`（`v*-android` 触发；`contract` job 跑 `check-pc`+`check-contract` 才构建；`build-release` 产 `dist/Canyou-android-<releaseVersion>.apk`）⑦`scripts/check-pc.ps1`（PC 回归 + `go-pc` 零差异守卫）⑧`AGENTS.md` 文档索引与「一条命令跑完全部验证」 | `check-version.ps1` → `版本对拍通过：11 个样本`（exit=0，versionCode 单调 1000001..2000000）；`check-pc.ps1` 全绿且 `git diff go-pc` 为空；`go build ./...`/`go vet ./...` exit=0 | `assembleRelease`/`android.yml` 首次触发仍待 SDK 与 CI（A5-1/A5-2 记 `in-progress`）；坑位 K-50（tag 重叠）、K-51（PS 读 UTF-8）
 

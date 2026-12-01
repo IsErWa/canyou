@@ -105,7 +105,10 @@ final class WsProbe {
                     "send-bin:64;expect-bin:64;send-close:1000:"},
             {"超读上限发 1009",
                     "expect-readerr",
-                    "send-text:17000;expect-close:1009:"},
+                    "send-text:17000;expect-close:1009:",
+                    // 方向二只要求「看到 1009」或「连接被 RST」：gorilla 发出 1009 后立刻关闭，
+                    // 留在接收缓冲里的载荷会让内核回 RST，把刚写出的关闭帧一起吞掉（K-21）。
+                    "send-text:17000;expect-close-or-readerr:1009;"},
             {"64KB 以上大帧",
                     "limit:200000;expect-text:70000;send-text:70000;expect-close:1000:",
                     "limit:200000;send-text:70000;expect-text:70000;send-close:1000:"},
@@ -132,7 +135,7 @@ final class WsProbe {
                 WsLite.Conn conn = WsLite.dial(HOST, port, "/ws/chat");
                 startPump(conn);
                 try {
-                    runScript(conn, c[2], log);
+                    runScript(conn, c.length > 3 ? c[3] : c[2], log);
                 } finally {
                     conn.close();
                 }
@@ -586,6 +589,19 @@ final class WsProbe {
             case "expect-ping" -> expectData(c, "ping", -1);
             case "expect-pong" -> expectData(c, "pong", -1);
             case "expect-readerr" -> expectKind(c, "readerr");
+            case "expect-close-or-readerr" -> {
+                // K-21：对端发完关闭帧立刻断开时，RST 可能把关闭帧吞掉；两种结果都算「守住了读上限」。
+                Object[] ev = poll(c, EVENT_WAIT_MS);
+                if (!"readerr".equals(ev[0])) {
+                    int code = Integer.parseInt(a1);
+                    if (!"close".equals(ev[0])) {
+                        throw new IOException("期望 close " + code + " 或 readerr，实际收到 " + describeEvent(ev));
+                    }
+                    if ((Integer) ev[1] != code) {
+                        throw new IOException("关闭码期望 " + code + "，实际 " + ev[1] + "（reason=" + ev[2] + "）");
+                    }
+                }
+            }
             case "expect-close" -> {
                 Object[] ev = poll(c, EVENT_WAIT_MS);
                 int code = Integer.parseInt(a1);
