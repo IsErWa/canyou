@@ -18,10 +18,10 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A0-1 | zip store 精确长度探针 | done | 待回填 | `tools/probe/run.ps1`：8 条目 store zip 为 1286808 字节，与 Go 产物逐字节一致（286 个字段 0 差异、8 条 CRC 一致）；补零分支长度不变；deflate 只验可解压（K-9） | 2026-12-01 |
-| A0-2 | 自写 HTTP 层边界探针 | done | 待回填 | `tools/probe/run.ps1`：`报文比对: 54/54`，Range/206/If-Range/If-None-Match/HEAD/keep-alive/chunked/multipart 跨 buffer 全过；multipart 8 种切分位置一致 | 2026-12-01 |
-| A0-3 | RFC6455 服务端探针 | done | 待回填 | `tools/probe/run.ps1`：`WS 比对: 102 项通过 / 0 项不一致`，与 gorilla/websocket v1.5.3 双向互通 + 13 种握手变体 + 16 例非法帧矩阵 | 2026-12-01 |
-| A0-4 | 探针结论归档 | done | 待回填 | 三项均 `done`，坑位已落 K-10..K-23，「进度日志」含复跑命令与原始数字 | 2026-12-01 |
+| A0-1 | zip store 精确长度探针 | done | `2a82069` | `tools/probe/run.ps1`：8 条目 store zip 为 1286808 字节，与 Go 产物逐字节一致（286 个字段 0 差异、8 条 CRC 一致）；补零分支长度不变；deflate 只验可解压（K-9） | 2026-12-01 |
+| A0-2 | 自写 HTTP 层边界探针 | done | `2a82069` | `tools/probe/run.ps1`：`报文比对: 54/54`，Range/206/If-Range/If-None-Match/HEAD/keep-alive/chunked/multipart 跨 buffer 全过；multipart 8 种切分位置一致 | 2026-12-01 |
+| A0-3 | RFC6455 服务端探针 | done | `2a82069` | `tools/probe/run.ps1`：`WS 比对: 102 项通过 / 0 项不一致`，与 gorilla/websocket v1.5.3 双向互通 + 13 种握手变体 + 16 例非法帧矩阵 | 2026-12-01 |
+| A0-4 | 探针结论归档 | done | `2a82069` | 三项均 `done`，坑位已落 K-10..K-23，「进度日志」含复跑命令与原始数字 | 2026-12-01 |
 
 ### Phase 1 工程骨架
 
