@@ -117,6 +117,10 @@ Assert-Wired "桥接 1/7：did 注入 localStorage" ($workspaceText.Contains("lo
 Assert-Wired "桥接 2：没有 force-dark 调用" (-not $workspaceText.Contains("setForceDark"))
 Assert-Wired "桥接 3：文件选择" ($workspaceText.Contains("onShowFileChooser"))
 Assert-Wired "桥接 4：下载接管" ($workspaceText.Contains("setDownloadListener") -and $workspaceText.Contains("X-Device-ID"))
+$postText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\PostDownload.kt") -Raw
+Assert-Wired "桥接 4：打包下载（POST）改走原生" ($workspaceText.Contains("addJavascriptInterface") -and $workspaceText.Contains("postDownload"))
+Assert-Wired "桥接 4：原生只接 /zip" ($postText.Contains('pathOnly != "/zip"'))
+Assert-Wired "桥接 4：拦截脚本装在 form.submit 上" ($postText.Contains("HTMLFormElement.prototype.submit"))
 Assert-Wired "桥接 5：Custom Tabs" ($workspaceText.Contains("CustomTabsIntent"))
 Assert-Wired "桥接 6：返回键先关面板" ($workspaceText.Contains("onBackPressed") -and $workspaceText.Contains("canyouLayout.close"))
 Assert-Wired "桥接 8：固定本机地址" ($workspaceText.Contains("127.0.0.1"))

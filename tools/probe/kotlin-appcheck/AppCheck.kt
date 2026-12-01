@@ -9,6 +9,7 @@ import com.iserwa.canyou.api.DirectoryAssets
 import com.iserwa.canyou.app.DeviceRules
 import com.iserwa.canyou.app.DownloadNaming
 import com.iserwa.canyou.app.Permissions
+import com.iserwa.canyou.app.PostDownload
 import com.iserwa.canyou.app.PreviewRouting
 import com.iserwa.canyou.app.SelfEnroll
 import com.iserwa.canyou.app.SelfIdentity
@@ -193,6 +194,23 @@ fun main(args: Array<String>) {
     check("无头回退 URL", DownloadNaming.fileName(null, "http://x/dir/e.txt?did=1") == "e.txt")
     check("路径分隔符被替换", DownloadNaming.fileName("attachment; filename=\"../etc/passwd\"", "http://x/y") == ".._etc_passwd")
     check("空名兜底", DownloadNaming.fileName(null, "http://x/") == "download")
+
+    // ---- A3-4 第 4 条（POST 分支，K-63）：打包下载交给原生 ----
+    check("只接管 /zip 提交", PostDownload.targetUrl("http://127.0.0.1:8080", "/zip?did=$DID") == "http://127.0.0.1:8080/zip?did=$DID",
+        PostDownload.targetUrl("http://127.0.0.1:8080", "/zip?did=$DID"))
+    check("不接管其它 POST", PostDownload.targetUrl("http://127.0.0.1:8080", "/upload?did=$DID").isEmpty() &&
+        PostDownload.targetUrl("http://127.0.0.1:8080", "/api/downloads").isEmpty() &&
+        PostDownload.targetUrl("http://127.0.0.1:8080", "/zipper").isEmpty())
+    check("注入脚本只拦 zip 表单", PostDownload.bridgeScript().contains("action.indexOf('/zip')") &&
+        PostDownload.bridgeScript().contains("window.CanyouNative.postDownload"))
+    val dlDir = File(root, "downloads").apply { mkdirs() }
+    check("无重名用原名", PostDownload.uniqueFile(dlDir, "a.zip").name == "a.zip")
+    File(dlDir, "a.zip").writeText("x")
+    check("重名插 (1)", PostDownload.uniqueFile(dlDir, "a.zip").name == "a(1).zip")
+    File(dlDir, "a(1).zip").writeText("x")
+    check("重名继续递增", PostDownload.uniqueFile(dlDir, "a.zip").name == "a(2).zip")
+    File(dlDir, ".bashrc").writeText("x")
+    check("点文件整名当扩展", PostDownload.uniqueFile(dlDir, ".bashrc").name == "(1).bashrc")
 
     // ---- A3-4 第 7 条 / A3-5：App 自己的 did 合法且稳定 ----
     val did = SelfIdentity.randomDid()

@@ -41,7 +41,7 @@
 | 打开页面 | 系统默认浏览器 | `WorkspaceActivity` 的 WebView，固定走 `127.0.0.1:<端口>` |
 | PDF / HTML / 文本预览 | 新标签页 | Custom Tabs（系统浏览器），因为 WebView 不适合承载下载型实体 |
 | 图片 / 视频 / 音频预览 | 页面内弹窗 | 同左（页面内） |
-| 下载 | 浏览器下载 | `DownloadManager`，自动带 `X-Device-ID` 头，store 模式能显示百分比 |
+| 下载 | 浏览器下载 | 单文件 `<a download>` 交 `DownloadManager`（自动带 `X-Device-ID` 头，store 模式能显示百分比）；打包下载是 `POST /zip` 表单，WebView 无法落盘 POST 响应，改由注入脚本拦 `form.submit()` → `CanyouNative.postDownload` 原生 POST 流式写公共下载目录（K-63）。服务端仍是同一个 `POST /zip`，契约不变 |
 | 上传 | 文件选择框 | `onShowFileChooser` → 系统文件选择器（SAF） |
 | 返回键 | 浏览器后退 | 先关面板（`dialog[open]` / `canyouLayout.close()`），再 `goBack()` |
 | 深色模式 | 跟随浏览器 | 页面自带浅/深/跟随系统；WebView **不**启用 `setForceDark` |

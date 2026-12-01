@@ -2,12 +2,17 @@ package com.iserwa.canyou.app
 
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -16,6 +21,12 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import com.iserwa.canyou.config.AppConfig
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A3-4：App 内的浏览器，同样的前端代码跑在 WebView 里。
@@ -24,7 +35,8 @@ import com.iserwa.canyou.config.AppConfig
  * 1. `localStorage` 预置 did —— [onPageStarted] + [onPageFinished] 兜底；
  * 2. 不强制深色 —— 主题给 Light，也不调用任何 force-dark/algorithmic-darkening API；
  * 3. `<input type="file">` —— 通过 `onShowFileChooser` 走系统的「打开文件」；
- * 4. 下载 —— [DownloadListener] 交给系统 DownloadManager（带 `X-Device-ID`）；
+ * 4. 下载 —— GET 链接交给系统 DownloadManager（带 `X-Device-ID`）；打包下载是 POST 表单，
+ *    WebView 无法落盘 POST 响应，改由 [Bridge] 接管（见 [PostDownload]）；
  * 5. 新标签页预览（PDF/HTML/文本）—— 交给 Custom Tabs；
  * 6. 返回键 —— 先关页面里的浮层/面板，再回退历史；
  * 7. 首次进入就有 did —— 同第 1 条，先注入再重载兜底；
@@ -35,9 +47,18 @@ class WorkspaceActivity : Activity() {
     companion object {
         const val EXTRA_URL = "url"
         private const val REQ_FILE = 201
+        private const val CHANNEL_DOWNLOAD = "canyou.download"
     }
 
     private lateinit var web: WebView
+
+    /** 工作区地址的源：`http://127.0.0.1:端口`。原生 POST 下载只能打回这个源 */
+    private lateinit var origin: String
+
+    /** 打包下载走独立线程池：WebView 的 JS 桥不能占用主线程 */
+    private val downloads = Executors.newFixedThreadPool(2)
+
+    private val notifySeq = AtomicInteger(1000)
 
     private var pendingFile: ValueCallback<Array<Uri>>? = null
 
@@ -52,8 +73,12 @@ class WorkspaceActivity : Activity() {
         val url = intent.getStringExtra(EXTRA_URL).orEmpty().ifEmpty {
             "http://127.0.0.1:${AppConfig.DEFAULT_PORT}"
         }
+        origin = originOf(url)
         web = WebView(this)
         setContentView(web)
+        // 第 4 条桥接：打包下载是 POST 表单，WebView 只会交出 URL，交给原生补完
+        web.addJavascriptInterface(Bridge(), "CanyouNative")
+        ensureChannel()
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.useWideViewPort = true
@@ -70,8 +95,17 @@ class WorkspaceActivity : Activity() {
     override fun onDestroy() {
         pendingFile?.onReceiveValue(null)
         pendingFile = null
+        downloads.shutdownNow()
         web.destroy()
         super.onDestroy()
+    }
+
+    private fun originOf(url: String): String {
+        // 只要端口：工作区的地址固定是本机 `127.0.0.1`（K-59），路径一律丢掉
+        val rest = url.substringAfter("://", url)
+        val hostPort = rest.substringBefore('/').substringBefore('?')
+        val port = hostPort.substringAfter(':', "").toIntOrNull() ?: AppConfig.DEFAULT_PORT
+        return "http://127.0.0.1:$port"
     }
 
     // ---- 第 1/7 条：did 注入 ----
@@ -81,8 +115,9 @@ class WorkspaceActivity : Activity() {
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
             if (view == null || url == null) return
-            // identity.js 只在「自己没有合法值」时才落盘，所以必须在它的脚本执行之前写进去
-            view.evaluateJavascript(didScript(setDID = true), null)
+            // identity.js 只在「自己没有合法值」时才落盘，所以必须在它的脚本执行之前写进去；
+            // 打包下载的拦截脚本同理，必须赶在 files.js 调 form.submit() 之前装好
+            view.evaluateJavascript(didScript(setDID = true) + ";" + PostDownload.bridgeScript(), null)
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {
@@ -171,6 +206,124 @@ class WorkspaceActivity : Activity() {
         } catch (e: Exception) {
             Toast.makeText(this, e.message ?: "下载失败", Toast.LENGTH_LONG).show()
         }
+    }
+
+    /**
+     * 第 4 条桥接的 POST 分支：页面里的 `form.submit()`（仅路径 `/zip`）走这里。
+     * 方法与字段名由注入脚本约定，改一处必须同步 [PostDownload.bridgeScript]。
+     */
+    private inner class Bridge {
+
+        @JavascriptInterface
+        fun postDownload(action: String, body: String) {
+            val target = PostDownload.targetUrl(origin, action)
+            if (target.isEmpty()) return
+            downloads.execute { fetchPost(target, body) }
+        }
+    }
+
+    /** 发同一个 POST、流式落盘到公共下载目录；进度放在独立通知里（DownloadManager 也能看到下载） */
+    private fun fetchPost(url: String, body: String) {
+        var conn: HttpURLConnection? = null
+        var notifyId = 0
+        var target: File? = null
+        try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 10_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                setRequestProperty("X-Device-ID", did)
+            }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code != 200) {
+                toast("打包下载失败（HTTP $code）")
+                return
+            }
+            val name = DownloadNaming.fileName(conn.getHeaderField("Content-Disposition"), url)
+            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            dir.mkdirs()
+            val file = PostDownload.uniqueFile(dir, name)
+            target = file
+            val total = conn.contentLengthLong
+            notifyId = notifySeq.incrementAndGet()
+            showProgress(notifyId, file.name, total, 0L)
+            conn.inputStream.use { input ->
+                FileOutputStream(file).use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var written = 0L
+                    var reported = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        written += read
+                        if (total > 0 && written - reported >= 512 * 1024) {
+                            reported = written
+                            showProgress(notifyId, file.name, total, written)
+                        }
+                    }
+                }
+            }
+            MediaScannerConnection.scanFile(this, arrayOf(file.absolutePath), null, null)
+            finishNotify(notifyId, file.name)
+            toast("已保存到下载目录：${file.name}")
+        } catch (e: Exception) {
+            if (notifyId != 0) cancelNotify(notifyId)
+            // 写坏一半的包不能留着冒充成品
+            target?.delete()
+            if (e !is InterruptedException) toast(e.message ?: "打包下载失败")
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun notificationManager(): NotificationManager =
+        getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private fun ensureChannel() {
+        notificationManager().createNotificationChannel(
+            NotificationChannel(CHANNEL_DOWNLOAD, "下载", NotificationManager.IMPORTANCE_LOW),
+        )
+    }
+
+    private fun showProgress(id: Int, name: String, total: Long, written: Long) {
+        val manager = notificationManager()
+        val builder = Notification.Builder(this, CHANNEL_DOWNLOAD)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(name)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+        if (total > 0) {
+            val percent = (written * 100 / total).toInt()
+            builder.setContentText("正在下载 $percent%").setProgress(100, percent, false)
+        } else {
+            builder.setContentText("正在下载…").setProgress(0, 0, true)
+        }
+        manager.notify(id, builder.build())
+    }
+
+    private fun finishNotify(id: Int, name: String) {
+        notificationManager().notify(
+            id,
+            Notification.Builder(this, CHANNEL_DOWNLOAD)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle(name)
+                .setContentText("已保存到下载目录")
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
+    private fun cancelNotify(id: Int) {
+        notificationManager().cancel(id)
+    }
+
+    private fun toast(message: String) {
+        runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
 
     // ---- 第 5 条：外部打开 ----

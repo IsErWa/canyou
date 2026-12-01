@@ -152,15 +152,18 @@ adb exec-out screencap -p > tools\probe\out\device-shot.png
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb devices                     # emulator-5554  device
 & $adb install -r -g android\app\build\outputs\apk\debug\app-debug.apk
-& $adb shell am start -n com.iserwa.canyou/.MainActivity   # 再在面板上点「启动服务」
+& $adb shell am start -n com.iserwa.canyou/com.iserwa.canyou.app.MainActivity   # 再在面板上点「启动服务」
+& $adb shell am start -n com.iserwa.canyou/com.iserwa.canyou.app.WorkspaceActivity -e url http://127.0.0.1:8080   # 可选：直接开工作区
 ```
 
 | 条目 | 操作 | 结果 | 证据 |
 | --- | --- | --- | --- |
 | 1.1 | 面板「启动服务」后 `adb shell dumpsys activity services com.iserwa.canyou` | `ShareService isForeground=true foregroundId=1 types=40000000`，通知文案含访问地址与在途数 | `android-notification.png` |
 | 1.2 | 主机 `Invoke-WebRequest http://127.0.0.1:18080/`（带本机 did） | `200`，`132 823` 字节目录页 | 命令输出 |
-| 1.3 / 1.4 | 停止→启动服务（K-57 回归） | 停止后连接被断、按钮变「启动服务」；再启动后 `GET /` 仍 200、`/ws/chat` 回到 `101`，日志无 `already-closed` | 命令输出 |
+| K-57 回归 | 停止→启动服务 | 停止后连接被断、按钮变「启动服务」；再启动后 `GET /` 仍 200、`/ws/chat` 回到 `101`，日志无 `already-closed` | 命令输出 |
 | 2.2 / 4.2 / 4.8 | 下载一次 2 个示例文件的 zip 后打开下载记录页并刷新 | 记录 `kind=zip`、`count=2`、`total=372`、状态完成；刷新后仍在（落 SQLite `download_kv`） | `android-downloads.png` |
+| 4.1 / 4.2（记录文案） | 下载记录页对照 4 条记录（单文件 + 3 次打包） | 单文件条 `文件下载 示例文件.txt 22 B 完成`；打包条 `打包下载 Canyou-…zip 2 个文件 · 372 B 完成`，与 `kind`/`count`/`total` 逐字段一致 | `a4-4-downloads-records.png`（过程截图，不入库） |
+| 2.6 / 2.8 / 7.4（上传） | 面板「上传目录」→ SAF 选 `Download/示例`（系统弹「Allow Canyou to access files in 示例?」）→ 工作区「上传文件」→「选择文件」拉起系统选择器 → 选 `示例文件.txt` →「上传文件」 | 选择器由 `onShowFileChooser` 拉起（桥接第 3 条）；页面提示「上传成功」；服务端落盘 `Download/示例/示例文件(1).txt` 22 B（`uniqueFilePath` 的 `(1)` 递增）；事后已清理测试文件 | `a4-4-upload-{dialog,picked,done}.png`（过程截图，不入库） |
 | 3.1 | 第二端 `ws://127.0.0.1:18080/ws/chat?id=<已授权 did>`（必须自带 `Origin`）发一条消息 | 收到 `welcome → history → ready → presence`，消息在 WebView 端即时显示（`id=1`） | `android-chat.png` |
 | 5.1 | 有密码时用伪造 `X-Device-ID` 请求 `/` | `403`，`34` 字节密码页 | 命令输出 |
 | 5.2 | 已设密码后用新 did 发错误密码 `POST /gate/unlock` | `403`，设备表不多出行（`allowed_devices` 仍 5 条） | 命令输出 |
@@ -171,5 +174,16 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 | 7.7 | 工作区里先开面板再按返回键 | 先关面板，再按才 `goBack()` | 手动 |
 | 7.9 | 连续刷新工作区 | did 恒为 `d1924e…`（`domStorage` + A3-5 预置生效） | 设备页 |
 | A3-5 | 设密码后启动服务 | 自身 did 免密直达（`SelfEnroll` 已改后台线程，K-58）：带 `X-Device-ID` 的 `GET /` 为 `200 / 132 821 B` 目录页，而同一时刻无 did 的请求是 `403` | 命令输出 |
+| 1.3（Home） | 服务运行中按 Home 键回桌面 | `isForeground=true`；带本机 did 的 `GET /` 仍 `200 / 132 821 B`，通知还在 | `a4-4-home.png`（过程截图，不入库） |
+| 1.4（划卡） | 从最近任务里划掉卡片（`input swipe 540 900 540 80 200`） | 卡片消失后进程 pid 不变（`7186`）、`isForeground=true`、`GET /` 仍 `200` —— `stopWithTask=false` 在 AOSP 上确实是「划卡不停服务」 | `a4-4-recents-after.png`（过程截图，不入库） |
+| 1.5（息屏 10 分钟） | `input keyevent 223` 息屏（`mWakefulness=Asleep`），60 s 后从主机下载一个示例文件，再等 9 分钟 | **期间下载完成**：息屏 60 s 时 `MID-DL STATUS=200 LEN=22`；10 分钟后 `isForeground=true`、`END-GET=200`（服务未被休眠回收） | `.toolchain/shots/a4-4-sleep.log`（过程日志，不入库） |
+| 1.6（系统杀进程） | `adb shell kill -9 <pid>` 后回到 App | 4 秒内 `START_STICKY` 拉起新进程（`7186 → 7498`）、`isForeground=true`、`GET /` `200`，面板地址回来 | 命令输出 |
+| 7.6a（打包下载落盘） | 工作区全选「示例」目录 → 点「下载」（`POST /zip` 表单） | 修复前：WebView 落不了 POST，`DownloadListener` 只拿到 URL，`DownloadManager` 用 GET 重放，`ZipApi` 回 `405 打包下载仅支持 POST`，通知栏「Download unsuccessful」（K-63）。修复后：注入脚本把 `/zip` 表单交给 `CanyouNative.postDownload`，原生 POST 流式落盘 `/sdcard/Download/Canyou-20261202-012515.zip`（372 B、2 条目、`zipfile` 校验 `BAD=None`），通知「已保存到下载目录」 | 命令输出 + 通知 |
+| 7.6b（单文件链接） | 目录页点单个文件（`<a download>`） | 交 `DownloadManager`，自动带 `X-Device-ID`，通知栏可见下载（AOSP 上 `captive_portal_mode=0` 后才把网络判为 `VALIDATED`，否则任务长期 `PENDING`，见 K-64） | 通知 |
+| 7.10（软键盘） | `settings put secure show_ime_with_hard_keyboard 1` 后点聊天输入框 | `dumpsys input_method` 显示 `mInputShown=true`；输入框与发送键都可见、消息区收缩，发消息成功（页面提示「消息已保存并发送」） | `a4-4-keyboard.png`（过程截图，不入库） |
 
-未在模拟器覆盖：息屏 10 分钟、划卡存活（1.5/1.4 的厂商行为）、系统授权弹窗（7.1）、真实 Wi-Fi/热点切换（6.x）、软键盘遮挡（7.10）、iOS Safari 与厂商浏览器（8.x）、`DownloadManager` 落盘（7.6）。这些条目仍需真机执行。
+未在模拟器覆盖：系统授权弹窗（7.1）、真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、预览合并（4.3）。这些条目仍需真机执行。
+
+- 2.8：App 内 WebView 的上传已实测（见上）。外部手机浏览器（Chrome/厂商浏览器）走的是同一份 `upload.js` + 服务端 `POST /upload`，已由 `check-upload.ps1` 208 行契约与 A4-3 浏览器矩阵覆盖；真机补的是浏览器自身的文件选择器交互。
+- 6.x：AVD 只有虚拟 NAT（`wlan0 10.0.2.16` / `eth0 10.0.2.15`），关 Wi-Fi 后 `wlan0` 消失且 App 仍显示旧地址（PC 侧同样只在「刷新网卡」时重选 `PreferredIPIndex`，属 parity，不是安卓侧缺陷）；真实切换与热点要真机。
+- 7.1：模拟器 `install -g` 预授权，弹窗拒绝路径（`Permissions` 的分档提示）只能靠真机的首次启动复现。

@@ -74,6 +74,10 @@ class Notification {
 
         fun setOngoing(ongoing: Boolean): Builder = this
 
+        fun setAutoCancel(autoCancel: Boolean): Builder = this
+
+        fun setProgress(max: Int, progress: Int, indeterminate: Boolean): Builder = this
+
         fun setOnlyAlertOnce(onlyAlertOnce: Boolean): Builder = this
 
         fun build(): Notification = Notification()
@@ -90,6 +94,8 @@ class NotificationManager {
     fun createNotificationChannel(channel: NotificationChannel) = Unit
 
     fun notify(id: Int, notification: Notification) = Unit
+
+    fun cancel(id: Int) = Unit
 }
 
 class PendingIntent {

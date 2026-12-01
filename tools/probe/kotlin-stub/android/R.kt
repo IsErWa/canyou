@@ -19,6 +19,7 @@ class R {
     class drawable {
         companion object {
             const val stat_sys_download = 0x01080095
+            const val stat_sys_download_done = 0x01080096
         }
     }
 }

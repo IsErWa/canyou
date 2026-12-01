@@ -8,6 +8,9 @@ fun interface ValueCallback<T> {
     fun onReceiveValue(value: T?)
 }
 
+/** JS 桥方法的标记注解（真实实现由 WebView 按名字反射调用） */
+annotation class JavascriptInterface
+
 fun interface DownloadListener {
     fun onDownloadStart(
         url: String,
@@ -61,6 +64,8 @@ open class WebView(context: android.content.Context?) : android.view.ViewGroup(c
     var webChromeClient: WebChromeClient = WebChromeClient()
 
     fun setDownloadListener(listener: DownloadListener?) = Unit
+
+    fun addJavascriptInterface(obj: Any?, name: String) = Unit
 
     fun loadUrl(url: String) = Unit
 
