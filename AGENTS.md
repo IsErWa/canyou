@@ -23,6 +23,8 @@
 
 - `docs/android/PLAN.md` —— 安卓版执行计划与任务编号表（权威版本，方案改动只改这里）
 - `docs/android/STATUS.md` —— 执行状态、已确认决策、已知坑、进度日志
+- `docs/android/DIFFERENCES.md` —— PC 与安卓的平台差异清单（哪些差异允许、哪些算 bug）
+- `contract/` —— PC 与安卓的跨语言契约夹具（Go 侧事实标准）：`scripts\record-contract.ps1` 重录，`scripts\check-contract.ps1` 查漂移 + 双端对拍。**改 PC 行为必须同提交重录**
 - `tools/probe/` —— Phase 0 探针（纯 JVM + 本地 Go，**不依赖 Android SDK**）：`run.ps1` 一条命令跑完 A0-1/A0-2/A0-3；`java/` 是被测的自写最小实现，`gohttp/`、`gozip/`、`wsclient/` 是用 Go 标准库与 gorilla 做参照的对端
 - `README.md` / `README.en.md` —— 面向用户
 
@@ -33,3 +35,11 @@
 3. `git log --oneline -15`。
 4. 跑一遍现有验证：PC 侧 `go build ./...`；Phase 0 探针 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\probe\run.ps1`（无需 Android SDK，末行应为 `PHASE 0: 已接入探针全部通过`）；安卓侧 `powershell -ExecutionPolicy Bypass -File scripts\check-kotlin.ps1`（用 IntelliJ 自带的 kotlinc 全量编译 `android/` 源码，无需 Gradle/SDK），以及 `scripts\check-zip.ps1`（A2-5 zip 字节级回归）、`scripts\check-list.ps1`（A2-6 `/api/list` 与 Go oracle 逐行对拍）、`scripts\check-zipdl.ps1`（A2-7 `/zip` 与 Go oracle 逐行对拍，含下载记录）、`scripts\check-upload.ps1`（A2-8 `/upload` 与 Go oracle 逐行对拍，含落盘目录清单）、`scripts\check-downloads.ps1`（A2-9 下载记账与 `/api/downloads` 与 Go oracle 逐行对拍）、`scripts\check-sql.ps1`（A2-10 建库/迁移：Kotlin 内存模型与本机 Python 自带的真 SQLite 双引擎快照逐行对拍）、`scripts\check-gate.ps1`（A2-11/A2-12 门禁 `gate.Wrap`+`/gate/*` 与设备规则，与 Go oracle 逐行对拍）、`scripts\check-chat.ps1`（A2-13 `/ws/chat` 房间事件与握手，与 Go oracle 逐行对拍：真监听 + 手写帧客户端）、`scripts\check-config.ps1`（A2-14 配置读写与 Go 逐行对拍）、`scripts\check-netinfo.ps1`（A2-15 局域网地址探测：`PreferredIPIndex` 逐行对拍 + 安卓命名的合成网卡自检）、`scripts\check-webui.ps1`（A2-16 两个页面壳与 Go 渲染结果逐行 + 逐字节对拍）；Gradle 就绪后再加 `./gradlew test`。
 5. 把要做的任务在 `STATUS.md` 里置为 `in-progress`，再开始改代码。
+
+## 一条命令跑完全部验证
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\check-contract.ps1   # 契约漂移 + 12 个对拍脚本
+powershell -ExecutionPolicy Bypass -File scripts\check-pc.ps1         # go build/vet/test + PC 代码零改动守卫
+powershell -ExecutionPolicy Bypass -File scripts\check-version.ps1    # 版本归一与 PC 同规则
+```

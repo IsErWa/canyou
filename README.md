@@ -126,6 +126,7 @@
 ## 🖥️ 系统要求
 
 - **操作系统**：仅支持 **Windows**（依赖 Win32 GUI）
+- **安卓客户端**：Android 10（API 29）及以上，建议 Android 13 及以上（通知权限）
 - **网络**：访问方需与本机处于**同一局域网**
 - 无需安装运行库（纯 Go 静态编译，禁用 CGO）
 
@@ -271,6 +272,26 @@ bash scripts/md2html.sh
 
 默认导出中英文 README、图片和许可文件至 `dist/docs/`，可打开 `dist/docs/README.html` 或 `dist/docs/README.en.html`。也支持显式传入 Markdown 路径，例如 `bash scripts/md2html.sh README.en.md`。修改 README 后需重新运行脚本以同步 HTML；`dist/` 导出产物不提交。
 
+## 📱 安卓客户端
+
+同一套网页前端也打包成了安卓应用：手机自己就是服务端，控制面板与 PC 版逐项对应（查看目录、上传目录、IP、端口、访问密码、启停、复制地址、浏览器打开、四项限速、打包模式、二维码），门禁、设备授权、聊天、下载记录的行为与 PC 完全一致。
+
+- **前端只有一份**：`internal/webui` 在构建期拷进 APK 的 `assets/webui`，安卓侧不维护第二份拷贝。
+- **服务端是独立内核**：纯 Kotlin 重写（不嵌 Go、无 CGO/NDK），HTTP、WebSocket、ZIP 均为自写实现；语义由仓库内 `contract/` 的 Go 夹具守着，PC 改了行为必须同时重录夹具。
+- **前台服务**：常驻通知显示访问地址与在途传输数；息屏或被系统回收后重新打开应用会自动恢复。
+- **权限**：通知（Android 13+）与「所有文件访问权限」（Android 11+）需按面板提示授予，否则服务无法直接读写共享目录。
+- **与 PC 的差异**：见 [`docs/android/DIFFERENCES.md`](docs/android/DIFFERENCES.md)。
+
+构建（JDK 17 + Android SDK，Gradle 8.7）：
+
+```bash
+cd android
+gradle :app:assembleDebug      # 调试包
+gradle :app:assembleRelease    # 发布包（签名变量见下）
+```
+
+发布包由标签 `v<版本>-android` 触发 `.github/workflows/android.yml`，版本号沿用 PC 的归一规则（`scripts/android_version.ps1`），产物为 `Canyou-android-v<版本>.apk`。签名只读环境变量 `CANYOU_KEYSTORE` / `CANYOU_KEYSTORE_PASSWORD` / `CANYOU_KEY_ALIAS` / `CANYOU_KEY_PASSWORD`，keystore 不入库。
+
 ## 🧱 技术栈
 
 | 类别 | 选型 |
@@ -283,12 +304,18 @@ bash scripts/md2html.sh
 | 数据持久化 | [go.etcd.io/bbolt](https://go.etcd.io/bbolt)（键值库，无需 CGO） |
 | 网页 | 原生 HTML / CSS / JavaScript，通过 `go:embed` 嵌入；无前端框架或 CDN |
 | 版本信息 / 图标 | `goversioninfo` + `go:embed` |
+| 安卓语言 / 构建 | Kotlin 1.9 + AGP 8.5 / Gradle 8.7（`android/` 独立工程，与 Go 构建互不依赖） |
+| 安卓服务端 | 自写 HTTP / WebSocket / ZIP（JVM 侧无框架），存储为 Android SQLite |
+| 安卓界面 | `WebView` + Custom Tabs（PDF/HTML/文本预览）与原生控制面板；ZXing（二维码） |
 
 ## 📁 项目结构
 
 ```
 .
 ├── cmd/canyou/      # 极薄入口、版本变量及生成的 Windows 资源
+├── android/        # 安卓客户端：Kotlin 独立工程（Gradle），assets 由 internal/webui 同步
+├── contract/       # PC 与安卓的跨语言契约夹具（Go 侧事实标准，脚本生成）
+├── tools/probe/    # 双端对拍探针（Go 复现工具 + Kotlin/Java 被测侧 + 离线编译替身）
 ├── internal/
 │   ├── desktop/    # 原生窗口、控件、剪贴板与二维码
 │   ├── server/     # HTTP 生命周期、总路由和门禁组装
@@ -306,13 +333,14 @@ bash scripts/md2html.sh
 ├── build/windows/  # versioninfo.json
 ├── tests/          # integration/ 跨包验收与 build/ 构建测试
 ├── docs/images/    # README 图片
+├── docs/android/   # 安卓方案、执行状态与平台差异清单
 ├── dist/           # 构建与验收产物（不提交）
 │   ├── bin/        # 打包生成的 EXE
 │   └── docs/       # 导出的中英 HTML 文档与 images/；其他产物也放在 dist/
 ├── build.bat       # 保留的根构建入口
 ├── go.mod / go.sum
 ├── README.md / README.en.md
-└── .github/workflows/release.yml
+└── .github/workflows/release.yml   # PC 发布；安卓见 android.yml
 ```
 
 ## ⚠️ 注意事项

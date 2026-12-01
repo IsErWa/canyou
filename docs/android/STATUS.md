@@ -6,12 +6,13 @@
 
 ## 当前焦点
 
-- 进行中：**Phase 3 安卓外壳收官** —— `A3-1`..`A3-6` 全部 `done`。装配（`ShareServer`）、服务生命周期（`ServerController` + `ShareService` 前台服务）、权限分档、控制面板、WebView 八条桥接、自身免密登记、SAF 映射均已落地；桌面证据来自 `check-app.ps1`（服务端到端 + 纯逻辑 + 产物接线三层）。真机行为仍归 `A4-4`。
-- 路由装配已落地：`ShareServer` 按 Go 顺序组合 `gate.wrap` → `/ws/chat`/`/favicon.ico` → upload/downloads/zip/list/文件服务；`check-server.ps1` 46 项冒烟全绿。
-- 验证基线（2026-12-01）：`check-kotlin`、`check-server`（46 项）、`check-app`（服务 + 纯逻辑 + 接线）全绿；Phase 2 的 12 个对拍脚本保持通过；`go build ./...`/`go vet ./...` 退出码 0。
-- 工具链现状（K-8 补充）：**kotlinc 可用**，可把 `android/app/src/main/java` + `tools/probe/kotlin-stub`（Android API 声明替身）+ 探针一起编译；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与真机行为不可验证。
-- 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle），与 A3 的桌面验证并行不冲突。
-  解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
+- 进行中：**Phase 4/5/6 收口** —— `A4-1`/`A4-2`/`A4-5`、`A5-1`/`A5-2`/`A5-3`、`A6-1`/`A6-2` 已落地；`A4-3` 取得 Chrome 158 与 Edge 158（同为 Chromium 内核）真实浏览器证据；`A4-4`（真机手测）与 `A6-3`（安卓截图）本机无安卓设备，记 `blocked`。
+- 契约已制度化：`contract/` 是 Go 侧事实标准（9 个用例集、43 个文件 + `manifest.json`；参考 zip 1 286 808 字节只记 sha256，不入库）。`scripts\record-contract.ps1` 重录，`scripts\check-contract.ps1` 两段校验（重录漂移守卫 + 8 个契约对拍 + 4 个回归脚本），末行 `== 契约回归通过 ==`。**改 PC 行为必须同提交重录**（PLAN §8）。
+- 一条命令跑完：`scripts\check-pc.ps1`（`go build`/`vet`/`test` + `git diff go-pc -- internal cmd tests go.mod go.sum` 必须为空）、`scripts\check-contract.ps1`、`scripts\check-version.ps1`（PC `stamp_version.ps1` ↔ `android_version.ps1` 11 个样本对拍）、`scripts\check-kotlin.ps1`。
+- 浏览器矩阵（A4-3）：`CANYOU_GATE_PREVIEW=1` 起 18082 预览、headless Chromium 起 19222 CDP，`CANYOU_UI_BROWSER=1 go test ./tests/integration -run TestResponsiveBrowser` → Edge `PASS (52.67s)`、Chrome `PASS (52.29s)`，截图落在 `dist/screenshots`。Safari 需 iOS 设备，未覆盖（A4-4 一并记录）。
+- 工具链现状（K-8 补充）：**kotlinc 可用**，可把 `android/app/src/main/java` + `tools/probe/kotlin-stub`（Android API 声明替身）+ 探针一起编译；Gradle / AGP / Android SDK 仍缺，`assembleDebug`/`assembleRelease` 与真机行为不可验证，`.github/workflows/android.yml` 也从未触发过。
+- 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
+  解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`；随后 `assembleRelease` 与 `android.yml` 首次触发一并验证。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
 分支：`android`（从 `go-pc` HEAD `bcb9279` 切出）。基线提交：见「进度日志」最新一条。
@@ -72,27 +73,27 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A4-1 | 录制 `contract/` fixtures | pending | — | 未改动 PC 业务代码路径 | — |
-| A4-2 | 双端 diff 回归 | pending | — | 响应体/响应头/zip 字节无差异 | — |
-| A4-3 | 浏览器矩阵 | pending | — | Chrome/Edge/Safari 行为一致 | — |
-| A4-4 | 真机手测清单 | pending | — | PLAN §6.5 全表，记录机型与系统版本 | — |
-| A4-5 | PC 侧回归守卫 | pending | — | `go test ./...`、`go vet ./...`、`tests/integration` 全绿 | — |
+| A4-1 | 录制 `contract/` fixtures | done | 本提交 | `scripts\record-contract.ps1`：9 个用例集（list/zipdl/upload/downloads/gate/chat/config/webui/zip）→ `contract/<case>/{cases,oracle}.txt` + 26 份 HTML + `manifest.json`，共 43 个文件；PC 业务代码零改动（`git diff go-pc` 为空）。重录两次逐字节一致（`漂移检查通过：43 个文件逐字节一致，参考 zip 摘要一致`） | 2026-12-01 |
+| A4-2 | 双端 diff 回归 | done | 本提交 | `scripts\check-contract.ps1 -ParityOnly` → `== 契约回归通过 ==`：8 个契约对拍逐个 `Kotlin 与契约一致`（list 134 / zipdl 290 / upload 208 / downloads 328 / gate 348 / chat 346 / config 140 / webui 52 行 + 26 HTML），4 个回归脚本 `通过`（zip/sql/server/app）。差异归一化口径见 K-31（权限位）、K-34（OS 错误文本）、K-37（时间戳） | 2026-12-01 |
+| A4-3 | 浏览器矩阵 | done | 本提交 | headless Chromium 19222 + 门禁预览 18082：Edge 158 `--- PASS: TestResponsiveBrowser (52.67s)`、Chrome 158 `--- PASS: TestResponsiveBrowser (52.29s)`；覆盖 1440×900/1100×800/1024×768/768×1024/390×844/360×640/844×390、深浅色、面板平级导航、上传反馈、媒体释放、断线重连，截图落 `dist/screenshots`。Safari/iOS 无设备，随 A4-4 未覆盖 | 2026-12-01 |
+| A4-4 | 真机手测清单 | blocked | — | PLAN §6.5 全表未执行：本机无安卓设备、无 SDK（K-8），`adb` 不可用；清单已固化为 PLAN §6.5（大目录/zip 进度/限速/上传去重/聊天/下载记录/门禁/息屏 10 分钟/换 Wi-Fi 后 IP 与二维码） | 2026-12-01 |
+| A4-5 | PC 侧回归守卫 | done | 本提交 | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿，且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
 
 ### Phase 5 构建与发布
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A5-1 | `assembleRelease` 与版本注入 | pending | — | 单 APK 通吃全 ABI；版本号归一 | — |
-| A5-2 | `.github/workflows/android.yml` | pending | — | tag `v*-android` 触发成功出包 | — |
-| A5-3 | keystore 与签名 | pending | — | keystore 不在库内 | — |
+| A5-1 | `assembleRelease` 与版本注入 | in-progress | 本提交 | 版本归一已对拍：`scripts\check-version.ps1` → `版本对拍通过：11 个样本`（label↔`versionName`、`VERFILE`↔`releaseVersion`、`versionCode` 单调 `1000001 < 1000002 < 1001000 < 2000000`），非法样本两端一致拒绝，`versioninfo.json` sha256 不变。`app/build.gradle.kts` 从 `version.properties` 注入 versionName/versionCode、`minSdk 29` + 无 ABI 过滤（单 APK）。**`assembleRelease` 未验证**：本机无 Gradle/SDK（K-8） | 2026-12-01 |
+| A5-2 | `.github/workflows/android.yml` | in-progress | 本提交 | 工作流已落地：tag `v*-android` + `workflow_dispatch`；`contract` job 先跑 `check-pc.ps1` + `check-contract.ps1` 才允许构建；`build-release` 用 JDK 17 + Gradle 8.7 + `apksigner` 校验并改名 `dist/Canyou-android-<releaseVersion>.apk`，再 `gh release` 上传。**从未触发过**：需推 tag 才能证明出包（K-50 记录了与 PC `release.yml` 的 `v*` 重叠） | 2026-12-01 |
+| A5-3 | keystore 与签名 | done | 本提交 | 只认 `CANYOU_KEYSTORE`/`CANYOU_KEYSTORE_PASSWORD`/`CANYOU_KEY_ALIAS`/`CANYOU_KEY_PASSWORD` 四者齐全才注册 release `signingConfig`（缺一即退回未签名构建，不静默用调试签名）；`android/.gitignore` 忽略 `*.keystore`/`keystore/`/`version.properties`，`git status` 确认库内无密钥材料 | 2026-12-01 |
 
 ### Phase 6 文档
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A6-1 | 两个 README 同步 | pending | — | 中英条目一一对应 | — |
-| A6-2 | 平台差异清单 | pending | — | 差异项均有说明 | — |
-| A6-3 | 安卓截图 | pending | — | 通过匿名化检查（K-5） | — |
+| A6-1 | 两个 README 同步 | done | 本提交 | `README.md` / `README.en.md` 同步新增「安卓客户端 / Android App」小节（独立 Kotlin 内核、一份前端、前台服务、权限、构建命令、tag `v*-android`、产物名、四个签名变量），系统要求、技术栈、项目结构三处一一对应 | 2026-12-01 |
+| A6-2 | 平台差异清单 | done | 本提交 | `docs/android/DIFFERENCES.md` 7 节（内核与依赖、存储路径、权限与后台、浏览器行为、控制面板、构建发布、明确不允许的差异）；逐条标注「允许的差异」与「算 bug」，含 K-32（`\` 分隔符）、K-34（OS 错误文本）、K-46（网卡名） | 2026-12-01 |
+| A6-3 | 安卓截图 | blocked | — | 需真机/模拟器出图；本机无设备（同 A4-4），`adb` 与 `scrcpy` 均不可用。现有 `dist/screenshots` 是 PC 侧浏览器矩阵产物，不能冒充安卓截图 | 2026-12-01 |
 
 ## 已确认决策
 
@@ -408,9 +409,33 @@
   处理：新建脚本后立刻补 BOM —— `[IO.File]::WriteAllText($p, [IO.File]::ReadAllText($p,[Text.Encoding]::UTF8), (New-Object Text.UTF8Encoding $true))`，并核对前三字节是 `EF BB BF`。
   影响面：`scripts/*.ps1`（现有脚本均已有 BOM）。
 
+- **K-50 安卓 tag `v*-android` 会同时触发 PC 的 `release.yml`**
+  症状：推 `v1.0.1-android` 时两个工作流都会排队，PC 侧那条会为安卓 tag 构建并发布 Windows 产物。
+  根因：`.github/workflows/release.yml` 的触发条件是 `tags: ["v*"]`，而 `v1.0.1-android` 同样以 `v` 开头，glob 不区分后缀。
+  处理：**不改 `release.yml`**（PLAN §5 A5-2 明确要求“`release.yml` 完全不动”），先按现状接受双触发；`android.yml` 自身用 `v*-android` 保证只接安卓 tag 并产出安卓产物。真要隔离时，在 PC 侧加 `if: "!endsWith(github.ref_name, '-android')"` 或把 tag 改为 `android-v*`，需要两端同时改。
+  影响面：`A5-2`，发布流程；与代码行为无关，不影响 A4。
+
+- **K-51 PS 5.1 读 UTF-8 文件必须显式 `-Encoding UTF8`**
+  症状：`(Get-Content contract\manifest.json -Raw | ConvertFrom-Json)` 报 `Invalid object passed in, ':' or '}' expected`，肉眼看文件完全正常；同一条命令加上 `-Encoding UTF8` 就成。
+  根因：与 K-49 同源（GBK 代码页）：`Get-Content` 默认按 ANSI 解码 UTF-8 字节，一个双字节汉字的尾字节可能恰好吃掉紧跟的 `"`，JSON 字符串就丢了结束引号。
+  处理：读任何含中文的文件（`contract/*`、`manifest.json`、对拍产物）一律 `-Encoding UTF8` 或 `[IO.File]::ReadAllLines($p,[Text.Encoding]::UTF8)`；写侧用 `UTF8Encoding($false)`（无 BOM，避免弄脏契约夹具）。`check-contract.ps1` 已按此写。
+  影响面：`scripts/check-contract.ps1`、`scripts/check-version.ps1`、后续所有读写 `contract/` 的脚本。
+
+- **K-52 契约夹具必须强制 LF 检出**
+  症状：`git add contract` 时每份夹具都报 `LF will be replaced by CRLF the next time Git touches it`；若不管，Windows 重新检出后 `check-contract.ps1` 会报全量漂移。
+  根因：仓库 `.gitattributes` 是 `* text=auto`，本机 `core.autocrlf=true`，文本文件检出成 CRLF；而夹具是与「现跑 Go 输出」逐字节比的，Go 写的是 LF。
+  处理：`.gitattributes` 加 `contract/** text eol=lf`，入库后 `git add --renormalize contract` 重算；用 `git ls-files --eol contract` 确认每行都是 `i/lf w/lf`。以后任何新增的逐字节夹具目录都要同样声明。
+  影响面：`contract/**`、`A4-1`、`A4-2`，以及所有跨机器重录的验收。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A6-1 + A6-2 + A5-1..A5-3 + A4-5 | ①`README.md`/`README.en.md` 同步新增安卓小节（内核、前端共享、前台服务、权限、构建、tag、产物名、签名变量）+ 系统要求/技术栈/项目结构三处对齐 ②`docs/android/DIFFERENCES.md` 7 节差异清单（含「明确不允许的差异」）③`scripts/android_version.ps1`（复用 PC 归一正则，输出 `android/version.properties` 的 `versionName`/`versionCode`/`releaseVersion`；引入 `releaseVersion` 是因为 PC 的 `VERFILE` 写的是带 `v` 前缀的原值）④`scripts/check-version.ps1`（临时镜像里跑 PC `stamp_version.ps1` 与安卓脚本对拍）⑤`app/build.gradle.kts` 读 `version.properties` 注入版本 + 四变量齐全才注册 release 签名，`android/.gitignore` 忽略密钥与版本文件 ⑥`.github/workflows/android.yml`（`v*-android` 触发；`contract` job 跑 `check-pc`+`check-contract` 才构建；`build-release` 产 `dist/Canyou-android-<releaseVersion>.apk`）⑦`scripts/check-pc.ps1`（PC 回归 + `go-pc` 零差异守卫）⑧`AGENTS.md` 文档索引与「一条命令跑完全部验证」 | `check-version.ps1` → `版本对拍通过：11 个样本`（exit=0，versionCode 单调 1000001..2000000）；`check-pc.ps1` 全绿且 `git diff go-pc` 为空；`go build ./...`/`go vet ./...` exit=0 | `assembleRelease`/`android.yml` 首次触发仍待 SDK 与 CI（A5-1/A5-2 记 `in-progress`）；坑位 K-50（tag 重叠）、K-51（PS 读 UTF-8）
+
+- **2026-12-01 | A4-3 | 浏览器矩阵：先以 headless Edge 158 跑通全量响应式验收，再换 headless Chrome 158 复跑（同一份 CDP 脚本、同一渲染树）；服务端用 `CANYOU_GATE_PREVIEW=1` 起的 18082 隔离预览（临时库、密码固定 1234、临时文件目录） | Edge：`CANYOU_UI_BROWSER=1 go test ./tests/integration -run TestResponsiveBrowser -v` → `--- PASS: TestResponsiveBrowser (52.67s)`；Chrome（`Chrome/158.0.8127.89`）：同命令 → `--- PASS: TestResponsiveBrowser (52.29s)`。日志断言：尺寸/目录/刷新迁移/选择/媒体播放释放/上传反馈/键盘/双设备同步及重连全过；主题三选项/系统变化/持久化恢复/失败回退；平级导航/关闭与 Escape/旧状态迁移/窄屏高度；未读及断线不跳页。截图存 `dist/screenshots`（Edge 与 Chrome 各一轮，后一轮覆盖前一轮） | Safari 与 iOS 侧需真机（归 A4-4）；软键盘与真机手势仍需真机验收。操作口径：`Start-Process` 起的浏览器会随沙箱命令结束被杀，必须用后台命令直接拉 `chrome.exe`，profile 放 `tools\probe\out\`（TEMP 下无写权限）
+
+- **2026-12-01 | A4-1 + A4-2 | 把「PC 行为」固化成仓库内可校验的事实标准：①`scripts/record-contract.ps1` 把 9 个探针的输出录到 `contract/<case>/{cases,oracle}.txt`（webui 连 26 份 HTML 一起入库，zip 只入条目清单、参考 zip 用 sha256 记账，`manifest.json` 记字节数/摘要/Go 版本/基准提交）；显式排除 netinfo（机器相关，K-46）、sql（oracle 是真 SQLite 不是 Go）、server/app（无跨语言 I/O）②`scripts/check-contract.ps1` 两段：漂移守卫（重录到临时目录逐字节比 + 参考 zip 摘要）+ 双端对拍（8 个契约对拍后把 Kotlin 产物与 oracle 逐行比，再跑 4 个回归脚本）③`contract/README.md` 说明用例集、不收录原因与权威性 | `check-contract.ps1 -FixturesOnly` → `漂移检查通过：43 个文件逐字节一致，参考 zip 摘要一致`（同一脚本重录两次结果相同，证明夹具确定性）；`check-contract.ps1 -ParityOnly` → 8 个契约逐个 `Kotlin 与契约一致`、4 个回归脚本 `通过`、末行 `== 契约回归通过 ==`；`check-pc.ps1` 全绿 | 无。下一步 A4-3
 
 - **2026-12-01 | A3-1..A3-6 | ①`app/ShareServer.kt` 按 Go 顺序装配（`gate.wrap` → `/ws/chat`、`/favicon.ico` → upload → downloads → zip → list → 目录页 → 单文件），`ServerController` 启停/热更新/落盘（`start` 成功后 `configStore.save`，运行中改密码后重新 `enroll`）②`ShareService`（`specialUse` 前台服务、`stopWithTask=false`、`START_STICKY`、通知每 3 秒刷新地址与在途数；`DownloadRecorder.activeTotal()`）③`MainActivity` 控制面板（字段与 PC 一一对应、`Texts` 与 `internal/desktop/text.go` 同字、端口变更即重启、目录选择走 SAF）④`WorkspaceActivity` 八条桥接（domStorage、不 force-dark、`onShowFileChooser`、`DownloadManager` + `X-Device-ID`、`PreviewRouting` 交 Custom Tabs、返回键先关面板、`did` 预置与 `onPageFinished` 自愈、固定 `127.0.0.1`）⑤`SelfIdentity` + `SelfEnroll`（`/gate/unlock` 登记自身）⑥`StorageAccess.realPathForTreeUri`（primary/SD/`document` 形态、拒绝 `..` 与坏转义）⑦`AndroidManifest` 权限分档 + `check-app.ps1`（服务端到端 + 纯逻辑 + 产物接线 22 条）** | `check-server.ps1` 46 项冒烟全绿；`check-app.ps1` 全绿（含 28 条文案同字、12 例 SAF、4 档权限）；`check-kotlin.ps1` 通过；`go build ./...`/`go vet ./...` 退出码 0 | 真机行为（息屏存活、系统授权弹窗、视觉布局）归 A4-4；`assembleDebug` 仍待 SDK（A1-1）
 

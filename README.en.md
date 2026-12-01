@@ -126,6 +126,7 @@ Settings, chat, download history, and online devices are peer panels. Appearance
 ## 🖥️ Requirements
 
 - **OS**: **Windows** only (relies on the Win32 GUI)
+- **Android app**: Android 10 (API 29) or newer; Android 13+ recommended (notification permission)
 - **Network**: clients must be on the **same local network (LAN)**
 - No runtime needed (pure Go, statically compiled, CGO disabled)
 
@@ -271,6 +272,26 @@ Ensure `node` and `marked` are available in Bash; add npm's global command direc
 
 By default, the script exports both READMEs, images, and the license file to `dist/docs/`. Open `dist/docs/README.html` or `dist/docs/README.en.html`. Explicit Markdown paths are also supported, for example `bash scripts/md2html.sh README.en.md`. Rerun the script after README changes to synchronize HTML; generated files under `dist/` are not committed.
 
+## 📱 Android App
+
+The same web front end also ships as an Android app: the phone itself is the server, and the control panel maps one-to-one onto the desktop version (share folder, upload folder, IP, port, access password, start/stop, copy address, open in browser, four bandwidth limits, zip mode, QR code). Gate, device authorization, chat and download history behave exactly like the desktop build.
+
+- **One front end only**: `internal/webui` is copied into the APK's `assets/webui` at build time; the Android side keeps no second copy.
+- **Independent server core**: rewritten in pure Kotlin (no embedded Go, no CGO/NDK). HTTP, WebSocket and ZIP are all hand-written; semantics are pinned by the Go fixtures in `contract/`, so any desktop behaviour change must re-record them in the same commit.
+- **Foreground service**: a persistent notification shows the access address and in-flight transfers; reopening the app after the process is killed restores the service.
+- **Permissions**: notifications (Android 13+) and “All files access” (Android 11+) must be granted as prompted, otherwise the server cannot read or write the shared folder directly.
+- **Differences from desktop**: see [`docs/android/DIFFERENCES.md`](docs/android/DIFFERENCES.md).
+
+Build (JDK 17 + Android SDK, Gradle 8.7):
+
+```bash
+cd android
+gradle :app:assembleDebug      # debug build
+gradle :app:assembleRelease    # release build (signing vars below)
+```
+
+Release builds are triggered by a `v<version>-android` tag through `.github/workflows/android.yml`. The version follows the same normalization rule as the desktop build (`scripts/android_version.ps1`) and the artifact is `Canyou-android-v<version>.apk`. Signing reads only the environment variables `CANYOU_KEYSTORE` / `CANYOU_KEYSTORE_PASSWORD` / `CANYOU_KEY_ALIAS` / `CANYOU_KEY_PASSWORD`; the keystore is never committed.
+
 ## 🧱 Tech Stack
 
 | Area | Choice |
@@ -283,12 +304,18 @@ By default, the script exports both READMEs, images, and the license file to `di
 | Persistence | [go.etcd.io/bbolt](https://go.etcd.io/bbolt) (key/value store, no CGO required) |
 | Web UI | Native HTML / CSS / JavaScript embedded with `go:embed`; no frontend framework or CDN |
 | Version info / icon | `goversioninfo` + `go:embed` |
+| Android language / build | Kotlin 1.9 + AGP 8.5 / Gradle 8.7 (`android/` is a standalone project, independent of the Go build) |
+| Android server | Hand-written HTTP / WebSocket / ZIP (no JVM framework); storage is Android SQLite |
+| Android UI | `WebView` + Custom Tabs (PDF/HTML/text preview) with a native control panel; ZXing for QR codes |
 
 ## 📁 Project Layout
 
 ```
 .
 ├── cmd/canyou/      # Thin entry, version variable and generated Windows resources
+├── android/        # Android client: standalone Kotlin/Gradle project; assets synced from internal/webui
+├── contract/       # Cross-language contract fixtures between desktop and Android (Go is authoritative)
+├── tools/probe/    # Parity probes (Go replicas + Kotlin/Java sides + offline compile stubs)
 ├── internal/
 │   ├── desktop/    # Native window, controls, clipboard and QR code
 │   ├── server/     # HTTP lifecycle, routing and gate composition
@@ -306,13 +333,14 @@ By default, the script exports both READMEs, images, and the license file to `di
 ├── build/windows/  # versioninfo.json
 ├── tests/          # integration/ cross-package acceptance and build/ tests
 ├── docs/images/    # README images
+├── docs/android/   # Android plan, execution status and platform differences
 ├── dist/           # Build and acceptance artifacts (ignored)
 │   ├── bin/        # Built EXEs
 │   └── docs/       # Exported bilingual HTML and images/; other artifacts also live in dist/
 ├── build.bat       # Familiar root build entry
 ├── go.mod / go.sum
 ├── README.md / README.en.md
-└── .github/workflows/release.yml
+└── .github/workflows/release.yml   # desktop releases; Android uses android.yml
 ```
 
 ## ⚠️ Notes
