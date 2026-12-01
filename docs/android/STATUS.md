@@ -6,7 +6,7 @@
 
 ## 当前焦点
 
-- 进行中：`A2-7`（下一项：`ZipApi` + 下载记录接入，来源 `share/zip.go`、`share/download.go`）；`A2-1`..`A2-6` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 与 Go oracle 的逐行对拍。
+- 进行中：`A2-7` 已完成（`ZipApi` + 下载记录接入，来源 `share/zip.go`、`share/download.go`）；下一项 `A2-8`（`UploadApi`，来源 `share/upload.go`）。`A2-1`..`A2-7` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 逐行对拍、`A2-7` 有 `/zip` 逐行对拍（响应字节 + 落库记录）。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
@@ -43,8 +43,8 @@
 | A2-3 | `RangeSpec` 与静态文件服务 | done | `26ede84` | 编译通过（本轮修掉 `checkIfMatch`/`checkIfNoneMatch` 的 `String?` 推断错误）；判定顺序、416/304/206、多区间 boundary 60 hex 照 `ProbeServer.java`（K-14） | 2026-12-01 |
 | A2-4 | `TokenBucket` 双层限速 | done | `a959a6b` | 编译通过；容量 `min(64 KiB, rate/10)`、单块 32 KiB、generation 防热更新补额度、5 分钟空闲清扫，全部照 `internal/bandwidth/limiter.go` | 2026-12-01 |
 | A2-5 | `ZipStreamWriter` | done | 本次提交 | `scripts/check-zip.ps1`：`store 产物与 Go 逐字节一致`（1286808 字节、长度预估相等）、补零分支同长、deflate 8/8 条回读一致 | 2026-12-01 |
-| A2-6 | `ListApi` | done | 本次提交 | `scripts/check-list.ps1`：24 例请求 + 7 例 JSON 转义，`对拍通过：134 行完全一致`；覆盖 200/404/400/405、穿越收敛、`null`/空体/重复键/尾随垃圾、`items` 为 `null` 的错误形态、CJK/emoji/`&`/U+2028 及银行家舍入 | 2026-12-01 |
-| A2-7 | `ZipApi` + 下载记录接入 | pending | — | `/zip` 字节级 parity + 记录落库 | — |
+| A2-6 | `ListApi` | done | `2008d57` | `scripts/check-list.ps1`：24 例请求 + 7 例 JSON 转义，`对拍通过：134 行完全一致`；覆盖 200/404/400/405、穿越收敛、`null`/空体/重复键/尾随垃圾、`items` 为 `null` 的错误形态、CJK/emoji/`&`/U+2028 及银行家舍入 | 2026-12-01 |
+| A2-7 | `ZipApi` + 下载记录接入 | done | 本次提交 | `scripts/check-zipdl.ps1`：30 例请求（单文件/单目录/多目标/逗号分隔/base 子目录/空目录/字节序/根混合/缺失/越界/等于 base/父级/`..` 收敛/非法转义/`;` 分隔/GET/无 did/非法 did/deflate×2 等），`对拍通过：290 行完全一致`；store 用例 `body-sha256` 与 Go 逐字节相同且 `Content-Length` 相等，deflate 只比条目结构（K-9/K-29）；下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果） | 2026-12-01 |
 | A2-8 | `UploadApi` | pending | — | 2 GB 上限、改名递增、无残留 | — |
 | A2-9 | `DownloadsApi` + `DownloadRecorder` | pending | — | 三类型三态、合并窗口、保留条数 | — |
 | A2-10 | SQLite 打开与迁移 | pending | — | schema 与旧 Go `sqlite.go` 一致；版本拦截生效 | — |
@@ -280,9 +280,35 @@
   处理：①调用前临时设 `Continue`、用 `*>&1` 收流，只看 `$LASTEXITCODE`；②运行时 classpath 补 `kotlinc\lib\kotlin-stdlib.jar`（`check-list.ps1` 已按此写）。
   影响面：`scripts/check-kotlin.ps1`、`scripts/check-list.ps1`、后续所有 JVM 探针。
 
+- **K-29 对拍产物必须由程序直写 UTF-8 文件**
+  症状：`/zip` 对拍第一次跑出几十条差异，全落在中文文件名与「打包 N 项」上，两侧的乱码还各不相同。
+  根因：PS 5.1 把 native 进程的 stdout 按当前代码页（GBK）解码，再按 UTF-8 写文件，CJK 字节被二次编码；只有走管道才会坏，进程自己写文件不会。
+  处理：Go 侧加 `-out` 参数直写文件、Kotlin 侧第 2 个参数直写文件，脚本用 `[IO.File]::ReadAllLines($p,[Text.Encoding]::UTF8)` 读；`check-zipdl.ps1` 已按此写。顺带一条口径：deflate 用例的 `body-length` 与记录 `bytes` 必须打 `-`，因为两侧 flate 输出长度本就不同（K-9 的延伸）。
+  影响面：`scripts/check-zipdl.ps1`、后续所有带 CJK 字面量的对拍探针。
+
+- **K-30 目录遍历顺序是 UTF-8 字节序，不是 UTF-16 码元序**
+  症状：根目录混合条目的 zip 里，`～.txt` 与 `😀.txt` 在两端顺序相反，中央目录整体错位。
+  根因：Go `sort.Strings` 按 UTF-8 字节比较（`～`=`EF BD 9E` < `😀`=`F0 9F 98 80`，所以 `～` 在前）；Java/Kotlin 的 `String.compareTo` 按 UTF-16 码元比较（`～`=`FF5E` > `😀`的首代理 `D83D`，所以 `～` 在后）。
+  处理：`ZipApi`/`ListApi` 的名字比较一律用 `compareBytes`（`String.toByteArray(UTF_8)` 逐字节无符号比较）；夹具里 `order/` 目录专门放这两个名字做回归。
+  影响面：`A2-6`、`A2-7`，后续凡「照 Go `sort.Strings`」的列表都要复核。
+
+- **K-31 zip 中央目录的 external attributes 带平台权限位**
+  症状：store zip 的 `Content-Length` 与非 ASCII 名对齐后，`body-sha256` 仍不同，差异藏在中央目录的 38..41 字节。
+  根因：Go 在 Windows 上取 `os.Stat` 的 `Mode().Perm()` 得 0666，写进 `(0x8000|perm)<<16`；Android 上 `Files.readAttributes` 得到的是 POSIX 位（默认 0644）。
+  处理：`ZipApi` 的权限位走构造参数 `permOf: (File) -> Int`，实机用默认 0644，对拍时探针注入 `0x1B6`（`tools/probe/kotlin-zipdlcheck` 的 `WINDOWS_PERM`）。这是**测试口径**差异，不是实机缺陷。
+  影响面：`A2-7`、`A4-2`（双端 diff 需把权限位当平台差异对待）。
+
+- **K-32 Windows 的 `\` 兼作分隔符，安卓不模拟**
+  症状：`/zip` 的 `base` 或 `paths` 里写 `sub\a.txt` 时，PC 能收敛到 `sub/a.txt`，安卓侧会当成一个名字里带反斜杠的文件而 404。
+  根因：Go `filepath` 在 Windows 上把 `\\` 当分隔符；`share/PathUtil` 只认 `/`。
+  处理：不在安卓侧模拟这处平台差异（照「平台导致的不同可接受」处理）；`PathUtil.clean` 保持只按 `/` 切分。若将来要一致，应在两端一起改。
+  影响面：`A2-7`、`A6-2` 平台差异清单。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-7 | ①`api/ZipApi.kt`（405→400 表单→400 base→逐目标 400/404→400 空选；UTF-8 字节序收集、跳过 symlink、store 长度预估与降级 deflate、`Content-Disposition` 与 `Content-Length`、`http.Error` 语义的错误体）②`api/GoTime.kt`（`time.RFC3339Nano`：9 位小数去尾零、零偏移写 `Z`）③`api/Transfers.kt` 补 `TransferTracker`/`Transfer` 抽象与 `deviceIdOf`（`X-Device-ID` 优先、`?did=` 取最后一个有效值）、`net/Form.kt` 抽出可返回 null 的 `queryUnescape` ④对拍链路 `tools/probe/gozipdl`（真实 `share.NewHandler` + 真实 `DownloadRecorder` + bbolt 落库 + `httptest.NewServer` 真连接，`-out` 直写 UTF-8）、`tools/probe/kotlin-zipdlcheck`（自解中央目录回读、注入 Windows 权限位、本地 ProbeTracker）、`scripts/check-zipdl.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-zipdl.ps1` → `对拍通过：290 行完全一致`（30 例 × 8~9 行），exit=0。覆盖：单文件/单目录/多目标/逗号分隔/空白片/尾斜杠/`base` 子目录/`base` 嵌套/`base=/`/空目录（22 字节空包）/字节序/根混合 10 条目/缺失 404/越界与等于 base 400/父级 400/`..` 收敛 200/`../../etc/passwd` 404/`;` 400/`%zz` 400/纯查询串 200/`?did=` 与 `X-Device-ID` 记账/无 did 与非法 did 不记账/deflate×2；store 用例 `body-sha256` 与 Go 逐字节相同（等价于证明条目名、mtime extra、DOS 时间、权限位、`Content-Length` 全对齐），下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果）。回归：`check-kotlin.ps1` 通过、`check-list.ps1` `134 行完全一致`、`check-zip.ps1` 1286808 字节逐字节一致 | 无。坑位 K-29/K-30/K-31/K-32；下一步 A2-8
 
 - **2026-12-01 | A2-6 | ①`api/GoJson.kt`（Go `encoding/json` 的 writer：字段顺序、`\u003c/\u003e/\u0026`、U+2028/29、控制字符、孤立代理→`\ufffd`、`Encoder` 末尾补换行）②`api/ListApi.kt`（`serve` 与可离屏对拍的 `respond(method, body)`、只取 `path` 的迷你 JSON 解析器、目录优先/时间倒序/名称升序、`%.1f` 银行家舍入、错误响应 `items:null`）③`share/PathUtil` 补 `dir`/`join` ④对拍链路 `tools/probe/golist`（造确定性夹具 + 真实 `share.NewHandler`）、`tools/probe/kotlin-listcheck`、`scripts/check-list.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-list.ps1` → `对拍通过：134 行完全一致`（24 例请求 × 5 行 + 7 例转义），exit=0。覆盖：200/404/400/405、`../../` 收敛到根、`/sub/../sub`、文件当目录、盘符与 NUL、空体/截断/数组/数字/布尔/`null`/重复键/转义斜杠/尾随垃圾、空目录 `items:[]`、CJK+emoji+`&`+U+2028、1280 B→`1.2 KB`（半偶舍入） | 无。坑位 K-27（`raw(Char)` 截断）与 K-28（探针环境）。下一步 A2-7
 
