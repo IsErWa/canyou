@@ -6,7 +6,7 @@
 
 ## 当前焦点
 
-- 进行中：`A2-6`（下一项：`ListApi`，来源 `share/listing.go`）；`A2-1`..`A2-5` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 另有与 Go 产物的字节级回归。
+- 进行中：`A2-7`（下一项：`ZipApi` + 下载记录接入，来源 `share/zip.go`、`share/download.go`）；`A2-1`..`A2-6` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 与 Go oracle 的逐行对拍。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
@@ -43,7 +43,7 @@
 | A2-3 | `RangeSpec` 与静态文件服务 | done | `26ede84` | 编译通过（本轮修掉 `checkIfMatch`/`checkIfNoneMatch` 的 `String?` 推断错误）；判定顺序、416/304/206、多区间 boundary 60 hex 照 `ProbeServer.java`（K-14） | 2026-12-01 |
 | A2-4 | `TokenBucket` 双层限速 | done | `a959a6b` | 编译通过；容量 `min(64 KiB, rate/10)`、单块 32 KiB、generation 防热更新补额度、5 分钟空闲清扫，全部照 `internal/bandwidth/limiter.go` | 2026-12-01 |
 | A2-5 | `ZipStreamWriter` | done | 本次提交 | `scripts/check-zip.ps1`：`store 产物与 Go 逐字节一致`（1286808 字节、长度预估相等）、补零分支同长、deflate 8/8 条回读一致 | 2026-12-01 |
-| A2-6 | `ListApi` | pending | — | `/api/list` JSON 与 fixtures 一致 | — |
+| A2-6 | `ListApi` | done | 本次提交 | `scripts/check-list.ps1`：24 例请求 + 7 例 JSON 转义，`对拍通过：134 行完全一致`；覆盖 200/404/400/405、穿越收敛、`null`/空体/重复键/尾随垃圾、`items` 为 `null` 的错误形态、CJK/emoji/`&`/U+2028 及银行家舍入 | 2026-12-01 |
 | A2-7 | `ZipApi` + 下载记录接入 | pending | — | `/zip` 字节级 parity + 记录落库 | — |
 | A2-8 | `UploadApi` | pending | — | 2 GB 上限、改名递增、无残留 | — |
 | A2-9 | `DownloadsApi` + `DownloadRecorder` | pending | — | 三类型三态、合并窗口、保留条数 | — |
@@ -268,9 +268,23 @@
   处理：`ZipStreamWriter` 对 store 条目按声明大小写满：不足补零（CRC 同步更新）、超长截断；`scripts/check-zip.ps1` 用一条不存在的文件验证整包长度不变（K-11）。
   影响面：`A2-5`、`A2-7`。
 
+- **K-27 `raw(Char)` 是写单字节，CJK 会被截成低 8 位**
+  症状：`/api/list` 里中文文件名变成 `-\u0087 \rW.txt` 这类怪字符，emoji 却完好；A2-6 对拍一次抓出 6 条差异。
+  根因：`GoJsonWriter` 里 JSON 语法符号用 `raw(c: Char)` 写单字节是对的，但字符串正文偷懒也走了同一个重载，`U+4E2D` 被 `write(c.code)` 截成 `0x2D`；代理对走的是 `substring` 分支所以不受影响。
+  处理：字符串正文一律 `raw(c.toString())`，`raw(Char)` 只用于 `{ } [ ] , : "` 这类 ASCII 语法字符；同类「单字节 writer」都不要接收 `Char` 写正文。
+  影响面：`api/GoJson`（A2-6、A2-16 的 HTML/JSON 输出都要复用它）。
+
+- **K-28 离线探针的两个环境坑（kotlinc stderr、运行时缺 stdlib）**
+  症状：①`check-kotlin.ps1` 在有告警时退出码为 1，报 `NativeCommandError`；②`java -cp out\listcheck probe.ListCheckKt` 报 `NoClassDefFoundError: kotlin/collections/CollectionsKt`。
+  根因：①kotlinc 把告警写 stderr，PowerShell 5.1 在 `$ErrorActionPreference=Stop` 下把 stderr 当致命错误；②`-d` 输出是类目录，不像 `-include-runtime` 的 jar 那样自带 stdlib。
+  处理：①调用前临时设 `Continue`、用 `*>&1` 收流，只看 `$LASTEXITCODE`；②运行时 classpath 补 `kotlinc\lib\kotlin-stdlib.jar`（`check-list.ps1` 已按此写）。
+  影响面：`scripts/check-kotlin.ps1`、`scripts/check-list.ps1`、后续所有 JVM 探针。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-6 | ①`api/GoJson.kt`（Go `encoding/json` 的 writer：字段顺序、`\u003c/\u003e/\u0026`、U+2028/29、控制字符、孤立代理→`\ufffd`、`Encoder` 末尾补换行）②`api/ListApi.kt`（`serve` 与可离屏对拍的 `respond(method, body)`、只取 `path` 的迷你 JSON 解析器、目录优先/时间倒序/名称升序、`%.1f` 银行家舍入、错误响应 `items:null`）③`share/PathUtil` 补 `dir`/`join` ④对拍链路 `tools/probe/golist`（造确定性夹具 + 真实 `share.NewHandler`）、`tools/probe/kotlin-listcheck`、`scripts/check-list.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-list.ps1` → `对拍通过：134 行完全一致`（24 例请求 × 5 行 + 7 例转义），exit=0。覆盖：200/404/400/405、`../../` 收敛到根、`/sub/../sub`、文件当目录、盘符与 NUL、空体/截断/数组/数字/布尔/`null`/重复键/转义斜杠/尾随垃圾、空目录 `items:[]`、CJK+emoji+`&`+U+2028、1280 B→`1.2 KB`（半偶舍入） | 无。坑位 K-27（`raw(Char)` 截断）与 K-28（探针环境）。下一步 A2-7
 
 - **2026-12-01 | A2-2..A2-5 + 工具链解锁 | ①`net/MultipartStream.kt`（边扫边界边落盘，超 32 MiB 转临时文件）②`share/{PathUtil,FileServer}.kt` + `net/HttpProto.kt` 的 Range/前置条件/MIME（静态文件服务照 `fs.go` 判定顺序）③`bandwidth/{RateLimiter,TokenBucket}.kt`（双层令牌桶、generation 防热更新、空闲清扫）④`zip/ZipStreamWriter.kt`（store/deflate、补零、zip64 边界拒绝）⑤发现 IntelliJ 自带 kotlinc，补 `scripts/check-kotlin.ps1` 与 `scripts/check-zip.ps1`，并在一次全量编译中修掉两个真实错误（`StoreSchema.kt` 块注释嵌套、`HttpProto` 两处 `String?` 推断）** | `powershell -ExecutionPolicy Bypass -File scripts\check-kotlin.ps1` → `Kotlin 编译检查通过`（exit=0，kotlinc 2.0.21 / JDK 17）；`powershell -ExecutionPolicy Bypass -File scripts\check-zip.ps1` → `长度预估: kotlin=1286808 go=1286808`、`store 产物与 Go 逐字节一致`、`补零分支: 长度 1286808`、`deflate 回读: 8/8`、`store 回读: 8/8`，exit=0 | 无。坑位见 K-24/K-25/K-26；`assembleDebug` 仍待 Gradle/SDK（K-8）
 

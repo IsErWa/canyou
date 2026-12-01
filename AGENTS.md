@@ -31,5 +31,5 @@
 1. 读本页。
 2. 读 `docs/android/STATUS.md` 的「当前焦点」与「已知坑」。
 3. `git log --oneline -15`。
-4. 跑一遍现有验证：PC 侧 `go build ./...`；Phase 0 探针 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\probe\run.ps1`（无需 Android SDK，末行应为 `PHASE 0: 已接入探针全部通过`）；安卓侧 `powershell -ExecutionPolicy Bypass -File scripts\check-kotlin.ps1`（用 IntelliJ 自带的 kotlinc 全量编译 `android/` 源码，无需 Gradle/SDK），以及 `scripts\check-zip.ps1`（A2-5 zip 字节级回归）；Gradle 就绪后再加 `./gradlew test`。
+4. 跑一遍现有验证：PC 侧 `go build ./...`；Phase 0 探针 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\probe\run.ps1`（无需 Android SDK，末行应为 `PHASE 0: 已接入探针全部通过`）；安卓侧 `powershell -ExecutionPolicy Bypass -File scripts\check-kotlin.ps1`（用 IntelliJ 自带的 kotlinc 全量编译 `android/` 源码，无需 Gradle/SDK），以及 `scripts\check-zip.ps1`（A2-5 zip 字节级回归）、`scripts\check-list.ps1`（A2-6 `/api/list` 与 Go oracle 逐行对拍）；Gradle 就绪后再加 `./gradlew test`。
 5. 把要做的任务在 `STATUS.md` 里置为 `in-progress`，再开始改代码。

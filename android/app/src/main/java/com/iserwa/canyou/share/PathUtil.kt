@@ -69,6 +69,15 @@ object PathUtil {
         return if (dot < 0 || (i >= 0 && dot < i)) "" else p.substring(dot)
     }
 
+    /** Go 的 `path.Dir`：去掉末段后 Clean，空路径给 "."，全斜杠给 "/" */
+    fun dir(p: String): String {
+        val i = p.lastIndexOf('/')
+        return clean(if (i < 0) "." else p.substring(0, i + 1))
+    }
+
+    /** Go 的 `path.Join(base, name)`：`/` 与 `a` 拼成 `/a`，不会出现双斜杠 */
+    fun join(base: String, name: String): String = clean("$base/$name")
+
     /** Go 的 `filepath.Base` 在 Windows 下的行为：`\` 与 `/` 都算分隔符 */
     fun fileBase(filename: String): String {
         val cut = maxOf(filename.lastIndexOf('\\'), filename.lastIndexOf('/'))

@@ -52,12 +52,17 @@ Write-Host "kotlinc: $kotlinc"
 Write-Host "JAVA_HOME: $env:JAVA_HOME"
 Write-Host "输出目录: $outDir"
 
-# 3. 与 android/app/build.gradle.kts 的 Kotlin 1.9.24 / JVM 17 对齐
-& $kotlinc $sources -d $outDir -jvm-target 17 -language-version 1.9 -api-version 1.9 2>&1 |
+# 3. 与 android/app/build.gradle.kts 的 Kotlin 1.9.24 / JVM 17 对齐。
+# kotlinc 把告警写到 stderr，`$ErrorActionPreference = Stop` 会把它们当致命错误，
+# 所以调用前临时放宽，只看真实退出码。
+$ErrorActionPreference = "Continue"
+& $kotlinc $sources -d $outDir -jvm-target 17 -language-version 1.9 -api-version 1.9 *>&1 |
     ForEach-Object { Write-Host $_ }
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Kotlin 编译检查失败，退出码 $LASTEXITCODE"
-    exit $LASTEXITCODE
+$code = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($code -ne 0) {
+    Write-Host "Kotlin 编译检查失败，退出码 $code"
+    exit $code
 }
 Write-Host "Kotlin 编译检查通过"
 exit 0
