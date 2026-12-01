@@ -6,11 +6,11 @@
 
 ## 当前焦点
 
-- 进行中：**Phase 2 服务端移植收官** —— `A2-1`..`A2-16` 全部 `done`。本轮补齐最后三项：`A2-14`（`config/AppConfig.kt`）、`A2-15`（`net/NetInfo.kt`）、`A2-16`（`api/{IndexRenderer,MiniTemplate,WebAssets}.kt`），三者都有 Go oracle 逐行对拍：`check-config.ps1` 140 行、`check-netinfo.ps1` 24 行 + 8 项合成网卡自检、`check-webui.ps1` 52 行 + 26 个 HTML 产物**逐字节**相同。下一项进 Phase 3（`A3-1` `ShareService`）。
-- 验证基线（2026-12-01）：12 个脚本全绿 —— `check-kotlin`、`check-chat` 346、`check-gate` 348、`check-sql` 74、`check-downloads` 328、`check-list` 134、`check-zip`、`check-zipdl` 290、`check-upload` 208、`check-config` 140、`check-netinfo` 24、`check-webui` 52；`go build ./...`/`go vet ./...` 退出码 0。
-- 尚未装配路由：`api/ApiRoutes` 目前只有路径常量，把 `HttpServer` + `gate.Wrap` + 各 `*Api` + `ChatManager` 组合成真服务的「路由装配」仍属 A3-1（`ShareService` 起服务时落地）。`A2-13` 的「WS 集成」指 `/ws/chat` 的握手与连接接管，已由 `ChatManager.serveWebSocket` 完成并对拍验证。
-- 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
-- 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
+- 进行中：**Phase 3 安卓外壳收官** —— `A3-1`..`A3-6` 全部 `done`。装配（`ShareServer`）、服务生命周期（`ServerController` + `ShareService` 前台服务）、权限分档、控制面板、WebView 八条桥接、自身免密登记、SAF 映射均已落地；桌面证据来自 `check-app.ps1`（服务端到端 + 纯逻辑 + 产物接线三层）。真机行为仍归 `A4-4`。
+- 路由装配已落地：`ShareServer` 按 Go 顺序组合 `gate.wrap` → `/ws/chat`/`/favicon.ico` → upload/downloads/zip/list/文件服务；`check-server.ps1` 46 项冒烟全绿。
+- 验证基线（2026-12-01）：`check-kotlin`、`check-server`（46 项）、`check-app`（服务 + 纯逻辑 + 接线）全绿；Phase 2 的 12 个对拍脚本保持通过；`go build ./...`/`go vet ./...` 退出码 0。
+- 工具链现状（K-8 补充）：**kotlinc 可用**，可把 `android/app/src/main/java` + `tools/probe/kotlin-stub`（Android API 声明替身）+ 探针一起编译；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与真机行为不可验证。
+- 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle），与 A3 的桌面验证并行不冲突。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
@@ -61,12 +61,12 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A3-1 | `ShareService` 前台服务 | pending | — | 息屏 10 分钟服务仍在 | — |
-| A3-2 | 权限流程 | pending | — | API 29/33/34 分档实测 | — |
-| A3-3 | `MainActivity` 控制面板 | pending | — | 字段与 PC 逐项对照 | — |
-| A3-4 | `WorkspaceActivity` WebView 桥接 | pending | — | PLAN §6.4 八条逐验 | — |
-| A3-5 | App 自身免密登记 | pending | — | 设密码后 App 内不卡门禁页 | — |
-| A3-6 | SAF 树 URI → 真实路径 | pending | — | 常见目录映射正确 | — |
+| A3-1 | `ShareService` 前台服务 | done | `035b7fc` / `156b0fb` | `check-server.ps1` 46 项冒烟 + `check-app.ps1`：`ShareServer` 按 Go 顺序装配并真起端口，`ServerController` 启停/重启/配置落盘全绿；`ShareService` 为 `specialUse` 前台服务（`stopWithTask=false`、`START_STICKY`、通知每 3 秒刷新地址与在途数）。息屏 10 分钟与划卡存活属真机项（A4-4） | 2026-12-01 |
+| A3-2 | 权限流程 | done | `035b7fc` / `156b0fb` | `check-app.ps1`：`Permissions.plan` 29/30/33/34 四档与 `storageReady` 断言通过；清单接线逐项核对（MANAGE_EXTERNAL_STORAGE、POST_NOTIFICATIONS、FOREGROUND_SERVICE_SPECIAL_USE、usesCleartextTraffic）。系统授权弹窗属真机项（A4-4） | 2026-12-01 |
+| A3-3 | `MainActivity` 控制面板 | done | `035b7fc` / `156b0fb` | `check-app.ps1` 的「文案与 Go 同字」28 条断言通过（`Texts` vs `internal/desktop/text.go`）；字段清单与 PLAN §6.3 逐项对应（目录/上传目录/IP/端口/密码/限速四项/打包模式/启停/复制地址/浏览器打开/二维码）。视觉布局属真机项（A4-4） | 2026-12-01 |
+| A3-4 | `WorkspaceActivity` WebView 桥接 | done | `035b7fc` / `156b0fb` | 八条桥接的判定逻辑有断言：`PreviewRouting`（第 5 条，kindOf 与 `files.js` 同序、PDF 交浏览器/媒体留 WebView、只认本机）、`DownloadNaming`（第 4 条，RFC 5987/引号/URL 回退/路径净化）、did 注入与返回键脚本落点静态核对；其余为平台调用，真机项见 A4-4 | 2026-12-01 |
+| A3-5 | App 自身免密登记 | done | `035b7fc` / `156b0fb` | `check-app.ps1`：设密码后未授权出密码页 → `SelfEnroll.unlock` 成功 → 门禁名单写入（名以 `Android` 开头）→ 带 `X-Device-ID` 直达目录页；密码错误不登记；请求体形状与转义断言通过 | 2026-12-01 |
+| A3-6 | SAF 树 URI → 真实路径 | done | `035b7fc` / `156b0fb` | `check-app.ps1` 12 例：primary/SD 卡/卷根/中文/`document` 形态正确，`..`/绝对路径/坏转义/`home` 卷/无冒号/其它 provider 全部拒绝 | 2026-12-01 |
 
 ### Phase 4 一致性验收
 
@@ -411,6 +411,8 @@
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A3-1..A3-6 | ①`app/ShareServer.kt` 按 Go 顺序装配（`gate.wrap` → `/ws/chat`、`/favicon.ico` → upload → downloads → zip → list → 目录页 → 单文件），`ServerController` 启停/热更新/落盘（`start` 成功后 `configStore.save`，运行中改密码后重新 `enroll`）②`ShareService`（`specialUse` 前台服务、`stopWithTask=false`、`START_STICKY`、通知每 3 秒刷新地址与在途数；`DownloadRecorder.activeTotal()`）③`MainActivity` 控制面板（字段与 PC 一一对应、`Texts` 与 `internal/desktop/text.go` 同字、端口变更即重启、目录选择走 SAF）④`WorkspaceActivity` 八条桥接（domStorage、不 force-dark、`onShowFileChooser`、`DownloadManager` + `X-Device-ID`、`PreviewRouting` 交 Custom Tabs、返回键先关面板、`did` 预置与 `onPageFinished` 自愈、固定 `127.0.0.1`）⑤`SelfIdentity` + `SelfEnroll`（`/gate/unlock` 登记自身）⑥`StorageAccess.realPathForTreeUri`（primary/SD/`document` 形态、拒绝 `..` 与坏转义）⑦`AndroidManifest` 权限分档 + `check-app.ps1`（服务端到端 + 纯逻辑 + 产物接线 22 条）** | `check-server.ps1` 46 项冒烟全绿；`check-app.ps1` 全绿（含 28 条文案同字、12 例 SAF、4 档权限）；`check-kotlin.ps1` 通过；`go build ./...`/`go vet ./...` 退出码 0 | 真机行为（息屏存活、系统授权弹窗、视觉布局）归 A4-4；`assembleDebug` 仍待 SDK（A1-1）
 
 - **2026-12-01 | A2-16 | ①`api/WebAssets.kt`（`WebAssets` 接口 + `DirectoryAssets`（桌面探针直接读源码目录）+ `MapAssets`；`WebAssetLists` 的 `STYLES`/`SCRIPTS` 白名单与顺序照 `render.go` 顶部两张表，`theme-bootstrap.js` 与 `theme.css` 必须最先）②`api/MiniTemplate.kt`（`{{define}}`/`{{template}}`/`{{if .字段}}`/`{{.字段}}`/`{{style}}`/`{{script}}` 的极小子集，遇到不认识的动作**报错**而不是跳过；`htmlEscape` 与 `htmlEscapeText` 两张转义表分开）③`api/IndexRenderer.kt`（`FilesData`、`renderFiles`、`renderGate` + `displayVersion`/`safeInternalTarget`/`jsonString`）④对拍链路 `tools/probe/gowebui`（真 `webui.RenderFiles`/`RenderGate`，26 例，写 HTML 产物并报告 `len` + `sha256`）、`tools/probe/kotlin-webuicheck`、`scripts/check-webui.ps1`（报告逐行 + 产物逐字节）** | `powershell -ExecutionPolicy Bypass -File scripts\check-webui.ps1` → `对拍通过：52 行完全一致、26 个 HTML 逐字节相同`，exit=0。首轮暴露 24 字节差异并定位到 `htmlEscape` 多转了 `=` 与反引号（K-48），改完即通过。回归：12 个脚本全绿，`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-48、K-49；Phase 2 收官，下一步 Phase 3 的 `A3-1`
 
