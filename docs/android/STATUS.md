@@ -6,7 +6,8 @@
 
 ## 当前焦点
 
-- 进行中：`A2-11`/`A2-12` 已完成（`api/GateApi`、`app/DeviceRules`、`store/{Devices,SqliteDeviceStore,MemoryDeviceStore}`，来源 `internal/gate/gate.go` 与 `internal/device/device.go`）；下一项 `A2-13`（`ChatRoom` + WS 集成）。`A2-1`..`A2-12` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6`..`A2-9` 各有 Go oracle 逐行对拍、`A2-10` 有内存模型与真 SQLite 的双引擎快照对拍、`A2-11`/`A2-12` 有门禁 HTTP 与设备规则的双引擎对拍（真实 `gate.Wrap` + bbolt 落库结果）。
+- 进行中：`A2-13` 已完成（`chat/{ChatManager,ChatRoom,ChatEvents,ChatInput}` + `ws/WsConn` + `store/{Messages,SqliteMessageStore}`，来源 `internal/chat/chat.go` 与 gorilla v1.5.3）；下一项 `A2-14`（`AppConfig`），随后 `A2-15`/`A2-16` 收尾 Phase 2。`A2-1`..`A2-13` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6`..`A2-9` 与 `A2-13` 各有 Go oracle 逐行对拍、`A2-10` 有内存模型与真 SQLite 的双引擎快照对拍、`A2-11`/`A2-12` 有门禁 HTTP 与设备规则的双引擎对拍（真实 `gate.Wrap` + bbolt 落库结果）。
+- 尚未装配路由：`api/ApiRoutes` 目前只有路径常量，把 `HttpServer` + `gate.Wrap` + 各 `*Api` + `ChatManager` 组合成真服务的「路由装配」仍属 A3-1（`ShareService` 起服务时落地）。`A2-13` 的「WS 集成」指 `/ws/chat` 的握手与连接接管，已由 `ChatManager.serveWebSocket` 完成并对拍验证。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
@@ -50,7 +51,7 @@
 | A2-10 | SQLite 打开与迁移 | done | `f9fe0d1` | `scripts/check-sql.ps1`：`对拍通过：74 行完全一致`、`82 次查询与录制结果一致`；8 个场景（全新库 / 旧版 `did` 主键门禁表迁移 / 中间态补 `color`+`theme` / `user_version=2` 拒绝且不改库 / `settings.retention=0` 报错且不裁剪 / 5 条聊天裁剪成最新 2 条 / 二次打开幂等 / 下载记录与 `MemoryDownloadDb` 逐条一致）；终态快照逐列比对 `pragma_table_info` 的 name/type/notnull/default/pk 与 `WITHOUT ROWID` | 2026-12-01 |
 | A2-11 | `GateApi` | done | 81ed2bb | `scripts/check-gate.ps1`：`对拍通过：348 行完全一致`；覆盖 `check` 不新增、`theme` 不补建、密码错 403、未授权导航出密码页而接口 403、`did` 取值顺序（header → 多个 `?did=` 从后往前 → `?id=`）、`favicon.ico` 直通、`Cache-Control: no-store`、非法 JSON/顶层 `null`、键序 `allowed`<`did`<`id`<`name`<`ok`<`theme`、`requiresPassword` 随密码开关 | 2026-12-01 |
 | A2-12 | `DeviceRules` | done | 81ed2bb | 同一脚本的规则步骤：名称 1–32 rune/控制字符/合法 UTF-8、`did` 8–64 位小写十六进制、`sanitizeName` 去控制字符与 32 字截断、`stripIPTails`+`WithIPTail`（含 IPv6 不加尾段、非 ASCII 数字）、`PeerIP`、8 种头像色 | 2026-12-01 |
-| A2-13 | `ChatRoom` + WS 集成 | pending | — | 事件序列与 fixtures 一致 | — |
+| A2-13 | `ChatRoom` + WS 集成 | done | — | `scripts/check-chat.ps1`：`对拍通过：346 行完全一致`（真 `chat.Manager` + `httptest` 真监听 + 手写帧客户端 vs `ChatManager` + `HttpServer` + 独立手写帧客户端）；覆盖未开启 403、8 种握手拒绝、welcome/history/ready/presence、message/坏 JSON/大小写键/全空白、rename/color 与写回门禁、hide/delete/read/visible/retention、requestId 过长/201 条 ids/未知 type/顶层数组、随机 id 连接、关闭回声与 left 广播、重连权威名、未掩码帧 1002、超 16 KiB 帧 1009、disable 后 403 | 2026-12-01 |
 | A2-14 | `AppConfig` | pending | — | 默认值与非法值归一对齐 PC | — |
 | A2-15 | `NetInfo` | pending | — | 接口优先级与排除表生效 | — |
 | A2-16 | `IndexRenderer` | pending | — | 产出 HTML 与 Go 渲染结果 diff 为空 | — |
@@ -358,9 +359,35 @@
   处理：`gogate`/`GateCheck` 把 `color` 0..7 归一化成 `auto`、`authorized_at` 归一化成 `TS`；密码页只比「200 + text/html + no-store + 确实走了渲染分支」，其余请求的实体逐字节比。Kotlin 侧用 `GateApi(devices, version, renderPage)` 注入渲染器（A2-16 再接真实 `IndexRenderer`），因此 A2-11 不依赖模板也能对拍。
   影响面：`A2-11`、`A2-12`、`A2-16`。
 
+- **K-42 关闭帧只能发一次，之后再写一律失败（gorilla `ErrCloseSent`）**
+  症状：Kotlin 侧在协议错误（1002）之后还会补发一帧 1000 关闭，Go 侧不会；客户端可能先收到 1002 再收到 1000。
+  根因：gorilla 的 `WriteControl` 一旦写出 close 就把错误状态置成 `ErrCloseSent`，此后所有写直接失败，读循环收尾时 `stop()` 的那一帧根本发不出去。
+  处理：`ws/WsConn` 加 `closeSent` 标志，在写锁内先判「已发过 close 就抛 `IOException("websocket: close sent")`」，写出 OP_CLOSE 后置位；`ChatClient.stop` 只吞这一个异常。
+  影响面：`A2-13`、`A0-3`，以及以后所有用 `WsConn` 的服务器端。
+
+- **K-43 握手与读历史对「未登记设备」的默认底色不是一个值**
+  症状：同一个未登记 did，`welcome` 里 `color=0`，而 `history` 里该设备消息的 `color=-1`。
+  根因：`chat.go` 里 `deviceColor := -1` 是**死代码** —— `DeviceMeta(did)` 未命中时返回零值 `(0, 0)` 把初值覆盖了；而 `SnapshotFor` 是显式 `else { messages[i].Color = -1 }`。同一份代码里两套口径。
+  处理：`ChatRoom.deviceMeta` 未登记返回 `0L to 0`，`MemoryMessageStore`/`SqliteMessageStore` 的 `snapshotFor` 未登记回 `no=0,color=-1`，两边注释都注明「照线上行为，不要统一」。
+  影响面：`A2-13`（`chat/ChatRoom`、`store/Messages`、`store/SqliteMessageStore`）。
+
+- **K-44 聊天 id 只能单调递增，全局保留默认 1000**
+  症状：内存实现按「最大键 + 1」发号，删掉最大 id 后新消息复用了旧 id，后续 id、`oldestId`、未读统计全线错位；默认保留条数也比 PC 少一截。
+  根因：bbolt 的 `NextSequence()` 是全桶单调计数器，删除与裁剪都不回退；`messages.go` 的 `defaultChatLimit` 是 1000，而旧 SQLite 实现的默认值是 200。
+  处理：`MemoryMessageStore` 用私有 `lastID` 计数器发号；`ChatLimits.DEFAULT_LIMIT = 1000` 同时作为内存实现与 `SqliteSchema.DEFAULT_RETENTION` 的默认值（老库按现存值走，不在迁移里改写）。
+  影响面：`A2-13`、`A2-10`。
+
+- **K-45 `read` 不回执、`retention` 回的是 `settings`：事件契约照 `chat.go`**
+  症状：按前端脚本猜「已读会回一条 read 事件」「改保留条数回 retention 事件」，两端事件序列对不上。
+  根因：`chat.go` 的 `read` 只写设备状态、什么都不回；`retention` 广播的是 `type:"settings"`（带 `limit` 与 `oldestId`）。
+  处理：`ChatRoom.handle` 按 Go 的分支写；`chatcases.txt` 里故意在 `read` 之后紧接 `drain`（期望只有 `none`）把这条锁住。
+  影响面：`A2-13`、`A4-2`。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-13 | ①`chat/ChatEvents.kt`（`ChatEvent` 字段与顺序照 `chatEvent`：`type,action,time,devices,clientId,no,color,name,ip,message,messages,ids,limit,oldestId,unread,visibleLimit,lastRead,error,requestId`，`type`/`color` 无 omitempty，输出复用 `GoJsonWriter`）②`chat/ChatInput.kt`（`chatInput` 的迷你解码器，沿用 K-40 口径：键名大小写不敏感、`null` 保持零值、尾随内容非法、int 拒绝小数/指数/溢出、代理对合并）③`chat/ChatRoom.kt`（单线程命令队列 + 每连接读写两条 pump、64 连接上限、send 队列 64 满回 1013、welcome→history 100 条/帧→ready→25s ping、读超时 65s、16 KiB 上限、关房间 4001、UTF-8 字节序排设备）④`chat/ChatManager.kt`（`serveWebSocket` 全序：no-store→405→403→随机 12 字节 id→合法 `?id=`→门禁权威名→`?name=`→IP 兜底→`DeviceMeta`→握手校验（connection→upgrade→method→version→origin→key，拒绝分支补 `Sec-Websocket-Version: 13`）→裸写 101→交给 `WsConn`）⑤`ws/WsConn.kt` 补 `closeSent`/`ErrCloseSent`（K-42）⑥`store/Messages.kt` + `store/SqliteMessageStore.kt`（`MessageStore` 抽象；`chat_state`/`chat_hidden` 两表按需补建，不占 `user_version`；读历史按 did 回填 no/color；id 单调；保留默认 1000）⑦对拍链路 `tools/probe/gochat`（真 `chat.Manager` + `httptest` 真监听 + 手写帧客户端）、`tools/probe/kotlin-chatcheck`（客户端是另一份独立手写帧实现，避免自己验自己）、`scripts/check-chat.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-chat.ps1` → `对拍通过：346 行完全一致`，exit=0。覆盖：未开启 403、8 种握手拒绝（POST/PUT/缺 upgrade/版本 8/跨源/缺 key/版本对但缺 key）、welcome→history→ready→presence、message/坏 JSON/大小写键/全空白、rename/color 广播与写回门禁、hide/delete/read/visible/retention、requestId 过长、201 条 ids、未知 type、顶层数组、随机 id 连接、关闭回声与 left 广播、重连权威名覆盖 URL name、未掩码帧 1002、超 16 KiB 帧 1009、disable 后 403。回归：`check-kotlin.ps1` 通过，`check-gate.ps1` 348、`check-sql.ps1` 74、`check-downloads.ps1` 328、`check-list.ps1` 134、`check-zipdl.ps1` 290、`check-upload.ps1` 208、`check-zip.ps1` 全部完全一致，`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-42（关闭帧只能一次）、K-43（握手 0/0 与历史 -1）、K-44（id 单调 + 保留 1000）、K-45（`read` 不回执 / `retention` 回 `settings`）；路由装配留待 A3-1；下一步 A2-14
 
 - **2026-12-01 | A2-11 + A2-12 | ①`app/DeviceRules.kt`（`ValidName`/`ValidID`/`ValidTheme`/`RandomAvatarColor`/`SanitizeName`/`stripIPTails`/`WithIPTail`/`PeerIP` 逐函数移植；`unicode.IsDigit` 用 `Character.isDigit`、尾段长度按 UTF-8 字节、`TrimSpace` 按 Unicode White_Space）②`store/Devices.kt`（`DeviceRecord` + `DeviceRepository` 接口：allowedIds/register/info/setTheme/upsertName/upsertColor/delete，与 K-36 同一条抽象路子，探针用内存实现）③`store/SqliteDeviceStore.kt`（照 `git show 9b79629^:internal/storage/devices.go` 的 7 条语句；`changed()` 用 `SELECT changes()` 兑现 `RowsAffected`）④`store/MemoryDeviceStore.kt`（TreeMap + 自增 id）⑤`api/GateApi.kt`（`wrap`：`/gate/` 前缀永远可达、未设密码与 `/favicon.ico` 直通、已授权放行、整页 GET 改投密码页、其余 403；`serveApi` 的 405/400/403/500/404 与文案、SHA-256 hex + `MessageDigest.isEqual`、`check` 只读、`theme` 不补建、`syncAllowed` 读失败清缓存；`GateScan` 迷你 JSON 解码器；`gateJson` 键按字典序）⑥`net/HttpRequest.queryValues`（`r.URL.Query()[name]`，顺带把 `queryParam` 改成取第一个、无 `=` 值为空串、含 `;` 整对跳过）⑦`api/GoTime.nowRfc3339`；`store/LocalStore` 暴露 `devices` ⑧对拍链路 `tools/probe/gogate`（真实 `gate.Wrap` + bbolt + `httptest.Recorder`，`RemoteAddr` 可控）+ `tools/probe/kotlin-gatecheck` + `scripts/check-gate.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-gate.ps1` → `对拍通过：348 行完全一致`，exit=0。覆盖：规则 45 例（见状态看板 A2-12）与 HTTP 51 例：设密码/清密码两种状态；`/`+`Accept: text/html` 出密码页、`/chat/status` 403 文案、`/favicon.ico` 直通、未授权 header/query did 403；`check` 未登记回 `allowed:false`+`requiresPassword`、非法 did 400、GET 405、坏 JSON 400、顶层 `null`→400 设备标识无效；`unlock` 密码错 403 且不落库、正确密码登记并拼 `-1`、重复解锁保留首名；已授权后导航直达、多值 `?did=` 取末位、header 非法回落 query；`theme` 已授权 200、非法选项 400、未授权 403、无密码时未登记 403、落库后 200。设备快照逐 did 比 `id`/`name`/`theme`（`authorized_at` 归一化为 TS、随机色只比 0..7）。回归：`check-kotlin.ps1` 通过、`check-downloads.ps1` 328、`check-list.ps1` 134、`check-zipdl.ps1` 290、`check-upload.ps1` 208、`check-sql.ps1` 74 全部完全一致，`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-39（Kotlin 块注释嵌套）、K-40（`encoding/json` 解码口径）、K-41（门禁对拍的归一化）；下一步 A2-13
 

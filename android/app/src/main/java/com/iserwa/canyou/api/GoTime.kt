@@ -2,6 +2,7 @@ package com.iserwa.canyou.api
 
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -53,6 +54,36 @@ object GoTime {
         val text = StringBuilder(25)
         text.append(DATE_TIME.format(zoned))
         appendOffset(text, zoned.offset.totalSeconds)
+        return text.toString()
+    }
+
+    /**
+     * `time.Now().UTC().Format(time.RFC3339Nano)`：聊天消息与 presence 事件用的就是它。
+     * 与 [rfc3339Nano] 的唯一区别是时区固定为 UTC（偏移量写 `Z`）。
+     */
+    fun nowUtcRfc3339Nano(): String = utcRfc3339Nano(System.currentTimeMillis())
+
+    /** 同 [nowUtcRfc3339Nano]，参数为毫秒时间戳 */
+    fun utcRfc3339Nano(unixMillis: Long): String {
+        val zoned = Instant.ofEpochMilli(unixMillis).atZone(ZoneOffset.UTC)
+        val text = StringBuilder(35)
+        text.append(DATE_TIME.format(zoned))
+        val nanos = zoned.nano
+        if (nanos != 0) {
+            text.append('.')
+            val digits = StringBuilder(9)
+            var value = nanos
+            for (i in 0 until 9) {
+                digits.append((value % 10).toString())
+                value /= 10
+            }
+            digits.reverse()
+            while (digits.isNotEmpty() && digits[digits.length - 1] == '0') {
+                digits.deleteCharAt(digits.length - 1)
+            }
+            text.append(digits)
+        }
+        text.append('Z')
         return text.toString()
     }
 

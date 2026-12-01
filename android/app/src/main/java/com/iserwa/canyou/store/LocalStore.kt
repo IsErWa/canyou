@@ -21,11 +21,15 @@ class LocalStore(dir: File) : Closeable {
     /** 门禁设备名单：A2-12 的规则 + 与 Go 同形的读写语句（门禁与聊天的权威设备资料都在这里） */
     val devices: SqliteDeviceStore
 
+    /** 聊天记录主表与每设备视图（A2-13），与 [devices] 共用同一个库文件与连接 */
+    val messages: SqliteMessageStore
+
     init {
         // 任何一步迁移失败都直接抛出：宁可让服务起不来，也不能带着半个 schema 继续跑
         SqliteSchema.initialize(session)
         downloads = DownloadStore(SqliteDownloadDb(session))
         devices = SqliteDeviceStore(session)
+        messages = SqliteMessageStore(session)
     }
 
     override fun close() {

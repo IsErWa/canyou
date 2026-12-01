@@ -142,8 +142,9 @@ object DeviceRules {
     /** Go 的 `len(s)` 是字节数：尾缀长度按 UTF-8 字节计，不是 UTF-16 单元 */
     private fun utf8Length(text: String): Int = text.toByteArray(StandardCharsets.UTF_8).size
 
-    /** Go `strings.TrimSpace`：按 Unicode White_Space 属性去首尾，比 `Char.isWhitespace` 宽 */
-    private fun trimSpace(text: String): String {
+    /** Go `strings.TrimSpace`：按 Unicode White_Space 属性去首尾，比 `Char.isWhitespace` 宽。
+     *  聊天消息与改名的「先 TrimSpace 再校验」用的也是它。 */
+    fun trimSpace(text: String): String {
         var start = 0
         while (start < text.length) {
             val cp = text.codePointAt(start)

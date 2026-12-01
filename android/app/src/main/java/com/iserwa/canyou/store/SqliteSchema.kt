@@ -22,8 +22,8 @@ object SqliteSchema {
     /** 聊天库版本，照旧 Go 实现的 `user_version=1`；比它新就拒绝打开 */
     const val CHAT_VERSION = 1
 
-    /** `settings.retention` 的初始值与上限，照旧 Go 实现 */
-    const val DEFAULT_RETENTION = 200
+    /** `settings.retention` 的初始值与上限；默认值跟 `messages.go` 的 `defaultChatLimit`（旧 sqlite 实现是 200） */
+    const val DEFAULT_RETENTION = 1000
     const val MAX_RETENTION = 10000
 
     const val NEWER_DB = "数据库版本较新，请使用新版 Canyou"
