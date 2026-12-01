@@ -8,11 +8,11 @@
 
 - 进行中：**Phase 4/5/6 收口** —— `A4-1`/`A4-2`/`A4-5`、`A5-1`/`A5-2`/`A5-3`、`A6-1`/`A6-2` 已落地；`A4-3` 取得 Chrome 158 与 Edge 158（同为 Chromium 内核）真实浏览器证据；`A4-4`（真机手测）与 `A6-3`（安卓截图）已把清单写成 [`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)，但本机无安卓设备，仍记 `blocked`。
 - 契约已制度化：`contract/` 是 Go 侧事实标准（9 个用例集、43 个文件 + `manifest.json`；参考 zip 1 286 808 字节只记 sha256，不入库）。`scripts\record-contract.ps1` 重录，`scripts\check-contract.ps1` 两段校验（重录漂移守卫 + 8 个契约对拍 + 4 个回归脚本），末行 `== 契约回归通过 ==`。**改 PC 行为必须同提交重录**（PLAN §8）。
-- 一条命令跑完：`powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1`（依次跑 `check-pc` → `check-contract` → `check-version` → `check-kotlin` → `tools\probe\run.ps1`，末行 `== 全部离线验证通过 ==`；两项都可单独跑）。单项含义：`check-pc.ps1`（`go build`/`vet`/`test` + `git diff go-pc -- internal cmd tests go.mod go.sum` 必须为空）、`check-contract.ps1`（契约漂移 + 双端对拍）、`check-version.ps1`（版本归一 11 个样本）、`check-kotlin.ps1`（全量编译）。
+- 一条命令跑完：`powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1`（6 步：`check-pc` → `check-contract` → `check-version` → `check-kotlin` → `check-android` → `tools\probe\run.ps1`，末行 `== 全部离线验证通过 ==`；`-SkipContract`/`-SkipAndroid`/`-SkipProbe` 可跳过长项）。单项含义：`check-pc.ps1`（`go build`/`vet`/`test` + `git diff go-pc -- internal cmd tests go.mod go.sum` 必须为空，并先清掉三个浏览器验收开关）、`check-contract.ps1`（契约漂移 + 双端对拍）、`check-version.ps1`（版本归一 11 个样本）、`check-kotlin.ps1`（全量编译，无需 SDK）、`check-android.ps1`（真 Gradle 构建 + APK 内资产逐字节比对，缺 JDK17/SDK 时打印 SKIP 并 exit 0）。
 - 浏览器矩阵（A4-3）：`CANYOU_GATE_PREVIEW=1` 起 18082 预览、headless Chromium 起 19222 CDP，`CANYOU_UI_BROWSER=1 go test ./tests/integration -run TestResponsiveBrowser` → Edge `PASS (52.67s)`、Chrome `PASS (52.29s)`，截图落在 `dist/screenshots`。Safari 需 iOS 设备，未覆盖（A4-4 一并记录）。
-- 工具链现状（K-8 补充）：**kotlinc 可用**，可把 `android/app/src/main/java` + `tools/probe/kotlin-stub`（Android API 声明替身）+ 探针一起编译；Gradle / AGP / Android SDK 仍缺，`assembleDebug`/`assembleRelease` 与真机行为不可验证，`.github/workflows/android.yml` 也从未触发过。
-- 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
-  解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`；随后 `assembleRelease` 与 `android.yml` 首次触发一并验证。
+- 工具链现状（K-8 / K-53 更新）：**已可完整构建** —— JDK 17（`~/.jdks/corretto-17.0.10`）+ Android SDK（`%LOCALAPPDATA%\Android\Sdk`，`platforms;android-34` + `build-tools;34.0.0`）+ Gradle 8.7（wrapper 三件套入库，`android/gradlew` 在 Git 索引里是 `100755`）。`assembleDebug`/`assembleRelease` 均已实测通过（A1-1/A5-1）。
+- 换机复现：`scripts\check-android.ps1` 自己找 JDK17 与 SDK；本机直连 `repo.maven.apache.org` 只有百来 KB/s 且会断流（K-53），先设 `CANYOU_MAVEN_MIRROR=https://maven.aliyun.com/repository/public`、`CANYOU_GOOGLE_MIRROR=https://maven.aliyun.com/repository/google` 再跑。
+- 剩余卡点：`A4-4`（真机手测）与 `A6-3`（安卓截图）没有安卓设备；`A5-2`（`android.yml`）从未触发过，需推 `v*-android` tag 并配好 4 个 secrets 才能证明出包。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
 分支：`android`（从 `go-pc` HEAD `bcb9279` 切出）。基线提交：见「进度日志」最新一条。
@@ -32,10 +32,10 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A1-1 | Gradle/AGP 工程与目录骨架 | blocked | `3ba05a1` | `android/` 骨架已落地（`settings.gradle.kts`、AGP 8.5.2 + Gradle 8.7、`app/` 模块、manifest、res）；`assembleDebug` **未验证**：无 Android SDK 与 Gradle（K-8） | 2026-12-01 |
-| A1-2 | webui 资产同步任务 | in-progress | `3ba05a1` | `syncWebuiAssets`（Sync）把 `internal/webui/{templates,styles,scripts}` 拷到 `build/generated/webuiAssets/webui/**`，源目录零改动；需构建后比对产物 | 2026-12-01 |
-| A1-3 | 源码分层包结构 | done | `3ba05a1` | 六包 `app/api/net/ws/zip/store` 无循环依赖：`scripts\check-kotlin.ps1` 把全部源码 + 探针替身一次性编译通过（`Kotlin 编译检查通过`，exit=0），编译期即可暴露循环引用 | 2026-12-01 |
-| A1-4 | ZXing core 二维码依赖 | done | `3ba05a1` | `android/gradle/libs.versions.toml` 与 `app/build.gradle.kts` 的依赖清单只有 `androidx.core:core-ktx`、`androidx.browser:browser`、`com.google.zxing:core:3.5.3`、`junit`；无任何 CameraX / `androidx.camera` artifact（声明面已核，依赖解析仍待 Gradle，K-8） | 2026-12-01 |
+| A1-1 | Gradle/AGP 工程与目录骨架 | done | `3ba05a1` / 本轮 | wrapper 三件套入库（`android/gradlew` 8692B、`gradlew.bat` 2918B、`gradle-wrapper.jar` 43453B，`gradlew` 在 Git 索引里是 `100755`），`gradle-wrapper.properties` 仍是仓库自带的 `gradle-8.7-bin`；`scripts\check-android.ps1` 实跑 `./gradlew assembleDebug` → `BUILD SUCCESSFUL`，产物 `app-debug.apk` 6.28 MB（6 586 436 字节，落在 PLAN §2 预估的 6–10 MB 区间） | 2026-12-01 |
+| A1-2 | webui 资产同步任务 | done | `3ba05a1` / 本轮 | `assets.srcDir(syncWebuiAssets)` 把同步任务挂成资产目录的 builtBy；`scripts\check-android.ps1` 解压 `app-debug.apk` 后按**相对路径**（`templates/**`、`styles/**`、`scripts/**` 共 19 个 + `favicon.ico`）与 `internal/webui`、`internal/assets` 逐个 SHA-256 比对 → `前端资产比对：20 个，不一致 0 个`；源目录零改动 | 2026-12-01 |
+| A1-3 | 源码分层包结构 | done | `3ba05a1` | 六包 `app/api/net/ws/zip/store` 无循环依赖：`scripts\check-kotlin.ps1` 把全部源码 + 探针替身一次性编译通过（`Kotlin 编译检查通过`，exit=0），`./gradlew assembleDebug` 再用真 SDK 编译一遍同样 exit=0 | 2026-12-01 |
+| A1-4 | ZXing core 二维码依赖 | done | `3ba05a1` | `android/gradle/libs.versions.toml` 与 `app/build.gradle.kts` 的依赖清单只有 `androidx.core:core-ktx`、`androidx.browser:browser`、`com.google.zxing:core:3.5.3`、`junit`；无任何 CameraX / `androidx.camera` artifact。`assembleDebug` 已实跑，四条依赖全部解析成功 | 2026-12-01 |
 
 ### Phase 2 服务端移植
 
@@ -77,15 +77,15 @@
 | A4-2 | 双端 diff 回归 | done | `01e2669` | `scripts\check-contract.ps1 -ParityOnly` → `== 契约回归通过 ==`：8 个契约对拍逐个 `Kotlin 与契约一致`（list 134 / zipdl 290 / upload 208 / downloads 328 / gate 348 / chat 346 / config 140 / webui 52 行 + 26 HTML），4 个回归脚本 `通过`（zip/sql/server/app）。差异归一化口径见 K-31（权限位）、K-34（OS 错误文本）、K-37（时间戳） | 2026-12-01 |
 | A4-3 | 浏览器矩阵 | done | `ae075d7` | headless Chromium 19222 + 门禁预览 18082：Edge 158 `--- PASS: TestResponsiveBrowser (52.67s)`、Chrome 158 `--- PASS: TestResponsiveBrowser (52.29s)`；覆盖 1440×900/1100×800/1024×768/768×1024/390×844/360×640/844×390、深浅色、面板平级导航、上传反馈、媒体释放、断线重连，截图落 `dist/screenshots`。Safari/iOS 无设备，随 A4-4 未覆盖 | 2026-12-01 |
 | A4-4 | 真机手测清单 | blocked | `9204cc1` | 可执行清单已落地：[`DEVICE-CHECKLIST.md`](./DEVICE-CHECKLIST.md)（10 节 60+ 条，覆盖 PLAN §6.5 全表 + A3 真机项 + 浏览器矩阵 + 截图归档 + 取证命令）。**执行受阻**：本机无安卓设备与 `adb`（K-8），60+ 条均为待执行 | 2026-12-01 |
-| A4-5 | PC 侧回归守卫 | done | `83e5717` | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿，且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
+| A4-5 | PC 侧回归守卫 | done | `83e5717` | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿（脚本先清掉 `CANYOU_GATE_PREVIEW`/`CANYOU_BANDWIDTH_PREVIEW`/`CANYOU_UI_BROWSER`，残留值会让 `TestGateBrowserPreview` 真起服务、撞 `go test` 10 分钟超时），且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
 
 ### Phase 5 构建与发布
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A5-1 | `assembleRelease` 与版本注入 | in-progress | `4ee4483` | 版本归一已对拍：`scripts\check-version.ps1` → `版本对拍通过：11 个样本`（label↔`versionName`、`VERFILE`↔`releaseVersion`、`versionCode` 单调 `1000001 < 1000002 < 1001000 < 2000000`），非法样本两端一致拒绝，`versioninfo.json` sha256 不变。`app/build.gradle.kts` 从 `version.properties` 注入 versionName/versionCode、`minSdk 29` + 无 ABI 过滤（单 APK）。**`assembleRelease` 未验证**：本机无 Gradle/SDK（K-8） | 2026-12-01 |
-| A5-2 | `.github/workflows/android.yml` | in-progress | `4ee4483` | 工作流已落地：tag `v*-android` + `workflow_dispatch`；`contract` job 先跑 `check-pc.ps1` + `check-contract.ps1` 才允许构建；`build-release` 用 JDK 17 + Gradle 8.7 + `apksigner` 校验并改名 `dist/Canyou-android-<releaseVersion>.apk`，再 `gh release` 上传。**从未触发过**：需推 tag 才能证明出包（K-50 记录了与 PC `release.yml` 的 `v*` 重叠） | 2026-12-01 |
-| A5-3 | keystore 与签名 | done | `4ee4483` | 只认 `CANYOU_KEYSTORE`/`CANYOU_KEYSTORE_PASSWORD`/`CANYOU_KEY_ALIAS`/`CANYOU_KEY_PASSWORD` 四者齐全才注册 release `signingConfig`（缺一即退回未签名构建，不静默用调试签名）；`android/.gitignore` 忽略 `*.keystore`/`keystore/`/`version.properties`，`git status` 确认库内无密钥材料 | 2026-12-01 |
+| A5-1 | `assembleRelease` 与版本注入 | done | `4ee4483` / 本轮 | 版本归一已对拍：`scripts\check-version.ps1` → `版本对拍通过：11 个样本`（label↔`versionName`、`VERFILE`↔`releaseVersion`、`versionCode` 单调 `1000001 < 1000002 < 1001000 < 2000000`），非法样本两端一致拒绝，`versioninfo.json` sha256 不变。`app/build.gradle.kts` 从 `version.properties` 注入 versionName/versionCode、`minSdk 29` + 无 ABI 过滤（单 APK）。**`assembleRelease` 已实测**：CI 原样重放（`VER=v1.0.1-android` → 去后缀 → `android_version.ps1` → `versionName=1.0.1.0 versionCode=1000001 releaseVersion=v1.0.1`）→ `./gradlew assembleRelease` → `aapt2 dump badging` 读到 `versionCode='1000001' versionName='1.0.1.0'`，产物 `app-release-unsigned.apk` 5.25 MB，按 `Canyou-android-v1.0.1.apk` 拷进 `dist/`。同时修掉真实缺陷：`syncWebuiAssets` 只挂 destinationDir 时 `generateReleaseLintVitalReportModel` 没有依赖声明（改为 `assets.srcDir(syncWebuiAssets)`） | 2026-12-01 |
+| A5-2 | `.github/workflows/android.yml` | in-progress | `4ee4483` / 本轮 | 工作流已落地：tag `v*-android` + `workflow_dispatch`；`contract` job 先跑 `check-pc.ps1` + `check-contract.ps1` 才允许构建；`build-release` 用 JDK 17 + `gradle/actions/setup-gradle`（只做缓存，版本以 wrapper 为准，不再固定 `gradle-version`）+ `./gradlew :app:assembleRelease`，`apksigner verify --print-certs` 后改名 `dist/Canyou-android-<releaseVersion>.apk` 再上传 release。本地已把每一步命令原样跑通，但**工作流本身从未触发过**：需推 tag 加 4 个 secrets 才能证明出包（K-50 记录了与 PC `release.yml` 的 `v*` 重叠） | 2026-12-01 |
+| A5-3 | keystore 与签名 | done | `4ee4483` / 本轮 | 只认 `CANYOU_KEYSTORE`/`CANYOU_KEYSTORE_PASSWORD`/`CANYOU_KEY_ALIAS`/`CANYOU_KEY_PASSWORD` 四者齐全才注册 release `signingConfig`（缺一即退回未签名构建，不静默用调试签名）；实测：临时 PKCS12 keystore + 四个环境变量 → 产物从 `app-release-unsigned.apk` 变为 `app-release.apk`（5 507 291 字节），`build-tools\34.0.0\apksigner.bat verify --print-certs` 输出 `Signer #1 certificate DN: CN=SignCheck, OU=CI, O=Canyou, L=NA, ST=NA, C=CN`、exit=0；keystore 与 `version.properties` 均已从工作树删除；`android/.gitignore` 忽略 `*.keystore`/`keystore/`/`version.properties`，`git status` 确认库内无密钥材料 | 2026-12-01 |
 
 ### Phase 6 文档
 
@@ -427,9 +427,29 @@
   处理：`.gitattributes` 加 `contract/** text eol=lf`，入库后 `git add --renormalize contract` 重算；用 `git ls-files --eol contract` 确认每行都是 `i/lf w/lf`。以后任何新增的逐字节夹具目录都要同样声明。
   影响面：`contract/**`、`A4-1`、`A4-2`，以及所有跨机器重录的验收。
 
+- **K-53 安卓工具链：GitHub 与 Maven Central 在本机不可用**
+  症状：`gradle wrapper` 报 `Test of distribution url https://services.gradle.org/distributions/gradle-8.7-bin.zip failed`；`gradlew --version` 卡在下载；`assembleDebug` 停在内联 `Downloading https://repo.maven.apache.org/.../kotlin-compiler-embeddable-1.9.24.jar`，Gradle cache 停在 281.5 MB、CPU 空转，`jstack` 显示线程阻塞在 SSL read。
+  根因：`services.gradle.org` → 307 到 `github.com`，TLS 证书在本机不可信（schannel 报 `SEC_E_UNTRUSTED_ROOT`，Java 报 `SSLTransport.decode`），两条路都断；`repo.maven.apache.org` 实测 25 秒只下 3.3 MB（约 133 KB/s）且中途断流。不是 IPv6 也不是代理问题（本机无 `HTTP_PROXY`）。
+  处理：①Gradle 发行版从 `https://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip` 取（134 MB / 3.75 秒），解压后预置进 `~/.gradle/wrapper/dists/gradle-8.7-bin/<hash>/` 并建 `gradle-8.7-bin.zip.ok`，wrapper 就不必再联网；②`android/settings.gradle.kts` 支持 `CANYOU_GOOGLE_MIRROR` / `CANYOU_MAVEN_MIRROR` 两个环境变量，设置后在 `pluginManagement`/`dependencyResolutionManagement` 里插到默认仓库之前，未设置时行为与原来完全一致；本机用 `https://maven.aliyun.com/repository/{public,google}`（实测 21 MB/s）。
+  影响面：`A1-1`、`A5-1`、任何在本机跑 Gradle 的操作；CI（ubuntu）不走镜像，也不受影响。
+
+- **K-54 Kotlin 替身拦不住「Java 侧重载签名收窄」类错误**
+  症状：`android/.../MainActivity.kt` 里 5 处 `portEdit.text = config.port.toString()` 在 `scripts\check-kotlin.ps1` 里编译通过，真 `./gradlew assembleDebug` 报 `Type mismatch: inferred type is String but Editable! was expected`（`MainActivity.kt:266/268/269/270/271`）。
+  根因：真 Android 的 `EditText` 覆盖了 `TextView.getText(): Editable`，Kotlin 合成属性 `text` 因此要求 `Editable`；替身 `tools/probe/kotlin-stub/android/widget/Widgets.kt` 只能声明 `open var text: CharSequence?` —— 给替身加 `override fun getText(): Editable` 会直接 `unresolved reference: text`（Kotlin 无法用 override 收窄 `var`），所以这个差异在纯 kotlinc 链路里不可表达。
+  处理：不再试图让替身「更真」，改为明确划边界 —— 源码优先用 `setText(CharSequence)` 赋值（顺带避开 `text = Int` 命中 `setText(resId)` 重载的运行时 `NotFoundException`），编译级差异交给 `scripts/check-android.ps1` 的真构建兜底。替身侧要同时给出 `setText(CharSequence?)` 与 `setText(Int)` 两个重载，且前者必须加 `@JvmName("setTextChars")` —— 否则与 `var text` 的 setter 撞 JVM 签名（`platform declaration clash`）。**两个脚本不可互相替代**：替身能跑在没有 SDK 的机器上，真构建才能看见 Java 签名。
+  影响面：`scripts\check-kotlin.ps1` 的能力边界、所有改动 Android 控件 API 的提交。
+
+- **K-55 `check-all.ps1` 用 `& script | Set-Content` 落日志，失败时日志反而落不下来**
+  症状：首次全量门禁 `[2/6] check-contract` 失败后，`check-all` 自己抛 `Cannot find path ...\check-all\check-contract.log` 并直接死掉，后面 4 步一项没跑；能看到的日志文件都是 0 字节。
+  根因：两件事叠在一起 ——（1）PowerShell 5.1 里子脚本 `exit N` 会把整条管道拆掉，下游 `Set-Content` 来不及落盘，恰好是「失败」这条最需要日志的分支；（2）`Write-Host` 写的是信息流，`2>&1` 并不合并它，所以即使管道正常，日志也是空的。
+  处理：每步改成开子进程（`Start-Process powershell.exe -Wait -PassThru -RedirectStandardOutput/-RedirectStandardError`），退出码取 `$proc.ExitCode`，stderr 跑完并回主日志；展示日志尾部前先 `Test-Path` 并把 `$ErrorActionPreference` 临时改回 `Continue`。验证方式：故意让某步失败，确认 `tools\probe\out\check-all\<step>.log` 有内容且后续步骤照跑。
+  影响面：`scripts\check-all.ps1`；任何用「子脚本 + exit 码 + 日志文件」组装的门禁脚本。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A1-1 + A1-2 + A5-1 + A5-3（安卓构建链路打通） | ①用本机 Gradle 8.7 生成 wrapper 三件套并入库（`gradlew` 在索引里 `100755`、`gradlew.bat`、`gradle-wrapper.jar`），保留仓库自带的 `gradle-wrapper.properties`；装 Android SDK（cmdline-tools + `platform-tools` + `platforms;android-34` + `build-tools;34.0.0`）②`android/settings.gradle.kts` 加可选 Maven 镜像开关（`CANYOU_*_MIRROR`，未设置时零影响）③按真构建报错把 `MainActivity` 5 处 `EditText.text =` 改成 `setText(...)`（K-54），`app/build.gradle.kts` 的 `syncWebuiAssets` 改挂 TaskProvider 修掉 release lint 缺依赖 ④新增 `scripts\check-android.ps1`（wrapper 交付物 → 找 JDK17 → 找 SDK → 真构建 → 解压 APK 按相对路径逐字节比对资产；工具链缺失打印 SKIP 且 exit 0），接进 `check-all.ps1` 作为第 5 步并重写头注释 ⑤`check-pc.ps1` 显式清除 `CANYOU_GATE_PREVIEW`/`CANYOU_BANDWIDTH_PREVIEW`/`CANYOU_UI_BROWSER`（残留值会让 `TestGateBrowserPreview` 真起服务、撞 `go test` 10 分钟超时）⑥`android.yml` 改用 `./gradlew` 并去掉固定 `gradle-version`（wrapper 已入库）⑦`android_version.ps1` 头注释按实测改成 `label 1.0.1.0` ⑧全量门禁首跑暴露两处真问题：替身缺 `setText(CharSequence)` 重载（K-54，`check-contract` 的 7 个 Kotlin 对拍编译失败）、`check-all` 的落日志方式在失败分支失效并联带停掉后续步骤（K-55），均已修 | `scripts\check-android.ps1 -Release` → `wrapper 交付物齐全`、`BUILD SUCCESSFUL`、`产物 app-debug.apk: 6.28 MB`、`前端资产比对：20 个，不一致 0 个`、`产物 app-release-unsigned.apk: 5.25 MB`、`Android 构建检查通过`、exit=0；CI 重放 → `aapt2 dump badging` 得 `versionCode='1000001' versionName='1.0.1.0'`；带临时 keystore 重构建 → `app-release.apk` 5 507 291 字节、`apksigner verify --print-certs` exit=0；修完 K-54/K-55 后全量门禁 `scripts\check-all.ps1` → `== 全部离线验证通过：6 步，总 992.9 秒 ==`、exit=0（check-pc 291.1s / check-contract 615.5s / check-version 2.1s / check-kotlin 43.5s / check-android 13.2s〔`BUILD SUCCESSFUL` + `前端资产比对：20 个，不一致 0 个`〕/ phase0-probe 27.4s），各步日志均已非空 | `A5-2` 仍需推 tag 才能证明出包；`A4-4`/`A6-3` 仍需真机；坑位 K-53（GitHub / Maven Central 不可用）、K-54（替身能力边界）、K-55（check-all 日志失利）
 
 - **2026-12-01 | 验证入口 + K-21 复修 | ①新增 `scripts/check-all.ps1`：一条命令依次跑 `check-pc` → `check-contract` → `check-version` → `check-kotlin` → `tools\probe\run.ps1`，每步输出落 `tools\probe\out\check-all\*.log`，失败时打日志尾部并汇总 exit 1；`-SkipContract`/`-SkipProbe` 可跳过长项 ②首跑发现 `phase0-probe` 1 项失败：`互通 超读上限发 1009（本实现客户端 → gorilla 服务端）` 只看到 `readerr`（K-21 的 RST 吞 1009）；按 K-21 拆断言：方向二改用新动词 `expect-close-or-readerr:1009`（看到 1009 或 RST 都算过），「本实现必须发 1009」由方向一与非法帧矩阵断言 | `check-all.ps1` 首跑：前 4 步全过（总 972.8 秒）；修完 K-21 后 `tools\probe\run.ps1` 连跑两次均 `WS 比对: 102 项通过 / 0 项不一致`、`PHASE 0: 已接入探针全部通过`、exit=0 | check-all 全量复跑作为收尾门禁；`assembleRelease`/真机项仍 blocked
 

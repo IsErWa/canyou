@@ -34,13 +34,13 @@
 1. 读本页。
 2. 读 `docs/android/STATUS.md` 的「当前焦点」与「已知坑」。
 3. `git log --oneline -15`。
-4. 跑现有验证：**一条命令** `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-all.ps1`（依次跑 `check-pc` → `check-contract` → `check-version` → `check-kotlin` → `tools\probe\run.ps1`，末行应为 `== 全部离线验证通过`；`-SkipContract`/`-SkipProbe` 可跳过长项）。单独跑时的含义：PC 侧 `go build ./...`；Phase 0 探针 `tools\probe\run.ps1`（无需 Android SDK）；安卓侧 `scripts\check-kotlin.ps1`（用 IntelliJ 自带的 kotlinc 全量编译 `android/` 源码，无需 Gradle/SDK），以及 `scripts\check-zip.ps1`（A2-5 zip 字节级回归）、`scripts\check-list.ps1`（A2-6 `/api/list` 与 Go oracle 逐行对拍）、`scripts\check-zipdl.ps1`（A2-7 `/zip` 与 Go oracle 逐行对拍，含下载记录）、`scripts\check-upload.ps1`（A2-8 `/upload` 与 Go oracle 逐行对拍，含落盘目录清单）、`scripts\check-downloads.ps1`（A2-9 下载记账与 `/api/downloads` 与 Go oracle 逐行对拍）、`scripts\check-sql.ps1`（A2-10 建库/迁移：Kotlin 内存模型与本机 Python 自带的真 SQLite 双引擎快照逐行对拍）、`scripts\check-gate.ps1`（A2-11/A2-12 门禁 `gate.Wrap`+`/gate/*` 与设备规则，与 Go oracle 逐行对拍）、`scripts\check-chat.ps1`（A2-13 `/ws/chat` 房间事件与握手，与 Go oracle 逐行对拍：真监听 + 手写帧客户端）、`scripts\check-config.ps1`（A2-14 配置读写与 Go 逐行对拍）、`scripts\check-netinfo.ps1`（A2-15 局域网地址探测：`PreferredIPIndex` 逐行对拍 + 安卓命名的合成网卡自检）、`scripts\check-webui.ps1`（A2-16 两个页面壳与 Go 渲染结果逐行 + 逐字节对拍）；Gradle 就绪后再加 `./gradlew test`。
+4. 跑现有验证：**一条命令** `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-all.ps1`（依次跑 `check-pc` → `check-contract` → `check-version` → `check-kotlin` → `check-android` → `tools\probe\run.ps1`，末行应为 `== 全部离线验证通过`；`-SkipContract`/`-SkipAndroid`/`-SkipProbe` 可跳过长项）。单独跑时的含义：PC 侧 `go build ./...`；Phase 0 探针 `tools\probe\run.ps1`（无需 Android SDK）；安卓侧 `scripts\check-kotlin.ps1`（用 IntelliJ 自带的 kotlinc 全量编译 `android/` 源码，无需 Gradle/SDK），以及 `scripts\check-zip.ps1`（A2-5 zip 字节级回归）、`scripts\check-list.ps1`（A2-6 `/api/list` 与 Go oracle 逐行对拍）、`scripts\check-zipdl.ps1`（A2-7 `/zip` 与 Go oracle 逐行对拍，含下载记录）、`scripts\check-upload.ps1`（A2-8 `/upload` 与 Go oracle 逐行对拍，含落盘目录清单）、`scripts\check-downloads.ps1`（A2-9 下载记账与 `/api/downloads` 与 Go oracle 逐行对拍）、`scripts\check-sql.ps1`（A2-10 建库/迁移：Kotlin 内存模型与本机 Python 自带的真 SQLite 双引擎快照逐行对拍）、`scripts\check-gate.ps1`（A2-11/A2-12 门禁 `gate.Wrap`+`/gate/*` 与设备规则，与 Go oracle 逐行对拍）、`scripts\check-chat.ps1`（A2-13 `/ws/chat` 房间事件与握手，与 Go oracle 逐行对拍：真监听 + 手写帧客户端）、`scripts\check-config.ps1`（A2-14 配置读写与 Go 逐行对拍）、`scripts\check-netinfo.ps1`（A2-15 局域网地址探测：`PreferredIPIndex` 逐行对拍 + 安卓命名的合成网卡自检）、`scripts\check-webui.ps1`（A2-16 两个页面壳与 Go 渲染结果逐行 + 逐字节对拍）、`scripts\check-android.ps1`（A1-1/A1-2/A5-1 真 Gradle 构建 + APK 内前端资产逐字节比对；缺 JDK17/SDK 时打印 SKIP 且 exit 0，加 `-Release` 连 release 一起验）。`check-kotlin.ps1` 与 `check-android.ps1` 不可互相替代：Kotlin 替身拦不住「Java 重载签名收窄」类错误（STATUS.md K-54）。
 5. 把要做的任务在 `STATUS.md` 里置为 `in-progress`，再开始改代码。
 
 ## 一条命令跑完全部验证
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1       # 全部离线验证（下面四项 + Phase 0 探针）
+powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1       # 全部离线验证（下面五项 + Phase 0 探针）
 ```
 
 拆开跑（排查时用）：
@@ -50,4 +50,5 @@ powershell -ExecutionPolicy Bypass -File scripts\check-contract.ps1   # 契约�
 powershell -ExecutionPolicy Bypass -File scripts\check-pc.ps1         # go build/vet/test + PC 代码零改动守卫
 powershell -ExecutionPolicy Bypass -File scripts\check-version.ps1    # 版本归一与 PC 同规则
 powershell -ExecutionPolicy Bypass -File scripts\check-kotlin.ps1     # 全量编译 android/（需 kotlinc）
+powershell -ExecutionPolicy Bypass -File scripts\check-android.ps1 -Release  # 真 Gradle 构建 + APK 资产比对（需 JDK17 + Android SDK；缺则 SKIP）
 ```
