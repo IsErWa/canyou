@@ -6,7 +6,7 @@
 
 ## 当前焦点
 
-- 进行中：`A2-8` 已完成（`UploadApi`，来源 `share/upload.go`）；下一项 `A2-9`（`DownloadsApi` + `DownloadRecorder`，来源 `share/download.go`、`storage/downloads.go`）。`A2-1`..`A2-8` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 逐行对拍、`A2-7` 有 `/zip` 逐行对拍、`A2-8` 有 `/upload` 逐行对拍（响应头 + JSON 实体 + 落盘目录清单）。
+- 进行中：`A2-9` 已完成（`DownloadsApi` + `DownloadRecorder` + `store/DownloadStore`，来源 `share/download.go`、`storage/downloads.go`）；下一项 `A2-10`（SQLite 打开与迁移，先把 `DownloadDb` 的 SQLite 实现补上，`MemoryDownloadDb` 退为探针专用）。`A2-1`..`A2-9` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 逐行对拍、`A2-7` 有 `/zip` 逐行对拍、`A2-8` 有 `/upload` 逐行对拍、`A2-9` 有下载记账与 `/api/downloads` 逐行对拍（状态快照 + 接口响应头与 JSON）。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
@@ -46,7 +46,7 @@
 | A2-6 | `ListApi` | done | `2008d57` | `scripts/check-list.ps1`：24 例请求 + 7 例 JSON 转义，`对拍通过：134 行完全一致`；覆盖 200/404/400/405、穿越收敛、`null`/空体/重复键/尾随垃圾、`items` 为 `null` 的错误形态、CJK/emoji/`&`/U+2028 及银行家舍入 | 2026-12-01 |
 | A2-7 | `ZipApi` + 下载记录接入 | done | `679b8e5` | `scripts/check-zipdl.ps1`：30 例请求（单文件/单目录/多目标/逗号分隔/base 子目录/空目录/字节序/根混合/缺失/越界/等于 base/父级/`..` 收敛/非法转义/`;` 分隔/GET/无 did/非法 did/deflate×2 等），`对拍通过：290 行完全一致`；store 用例 `body-sha256` 与 Go 逐字节相同且 `Content-Length` 相等，deflate 只比条目结构（K-9/K-29）；下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果） | 2026-12-01 |
 | A2-8 | `UploadApi` | done | `a24484e` | `scripts/check-upload.ps1`：26 例请求（405 / 未配置 / 声明 2 GB+1 / 非 multipart / 无 boundary / 截断 / 无 file 分片 / 单文件 / 落盘重名 / 双文件 / 同请求重名 / 非法名 ×4 / 路径穿越 / Windows 路径 / 点文件 / 尾点 / 双扩展 / `filename*` / 空文件 / CJK / emoji 序 / 5 文件），`对拍通过：208 行完全一致`（响应头 + JSON 实体 + 落盘目录清单）；另跑 Kotlin 自检 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`（K-12；Go 侧需真灌 2 GB 才走得到） | 2026-12-01 |
-| A2-9 | `DownloadsApi` + `DownloadRecorder` | pending | — | 三类型三态、合并窗口、保留条数 | — |
+| A2-9 | `DownloadsApi` + `DownloadRecorder` | done | `TBD` | `scripts/check-downloads.ps1`：`对拍通过：328 行完全一致`；覆盖三类（`file`/`zip`/`preview`）三态（`running`/`done`/`aborted`）、preview 5 分钟合并窗口（含恰好 5 分钟与 5 分 1 秒）、保留条数 0–100000 与越界报错、`recentPreview` 只向前扫 8 条、`DeleteDownloads` 跳过 running、`MarkStaleRunning` 跨设备改写、`X-Device-ID`/`?did=` 取值与非法回落、`/api/downloads` 的 405/400/500/200 与键序（`active`<`ok`<`records`<`retention`）；单次拉取固定 `limit=0`（等价 Go 的 `LoadDownloads(did, 0)`，即 200 条叠加 500 上限，请求体的 `limit` 字段两边都不使用） | 2026-12-01 |
 | A2-10 | SQLite 打开与迁移 | pending | — | schema 与旧 Go `sqlite.go` 一致；版本拦截生效 | — |
 | A2-11 | `GateApi` | pending | — | 403/500 语义、`check` 不新增、`theme` 不补建 | — |
 | A2-12 | `DeviceRules` | pending | — | 名称/did/头像色/`WithIPTail` 用例 | — |
@@ -274,11 +274,11 @@
   处理：字符串正文一律 `raw(c.toString())`，`raw(Char)` 只用于 `{ } [ ] , : "` 这类 ASCII 语法字符；同类「单字节 writer」都不要接收 `Char` 写正文。
   影响面：`api/GoJson`（A2-6、A2-16 的 HTML/JSON 输出都要复用它）。
 
-- **K-28 离线探针的两个环境坑（kotlinc stderr、运行时缺 stdlib）**
-  症状：①`check-kotlin.ps1` 在有告警时退出码为 1，报 `NativeCommandError`；②`java -cp out\listcheck probe.ListCheckKt` 报 `NoClassDefFoundError: kotlin/collections/CollectionsKt`。
-  根因：①kotlinc 把告警写 stderr，PowerShell 5.1 在 `$ErrorActionPreference=Stop` 下把 stderr 当致命错误；②`-d` 输出是类目录，不像 `-include-runtime` 的 jar 那样自带 stdlib。
-  处理：①调用前临时设 `Continue`、用 `*>&1` 收流，只看 `$LASTEXITCODE`；②运行时 classpath 补 `kotlinc\lib\kotlin-stdlib.jar`（`check-list.ps1` 已按此写）。
-  影响面：`scripts/check-kotlin.ps1`、`scripts/check-list.ps1`、后续所有 JVM 探针。
+- **K-28 离线探针的三个环境坑（native stderr、运行时缺 stdlib）**
+  症状：①`check-kotlin.ps1` 在有告警时退出码为 1，报 `NativeCommandError`；②`java -cp out\listcheck probe.ListCheckKt` 报 `NoClassDefFoundError: kotlin/collections/CollectionsKt`；③`check-downloads.ps1` 对拍已打印“完全一致”，退出码却是 1（探针刻意跑非法 kind，真实的 `DownloadRecorder` 把失败诊断写到 stderr）。
+  根因：①PowerShell 5.1 在 `$ErrorActionPreference=Stop` 下把 native 进程的 stderr 当致命错误（与具体工具无关）；②`-d` 输出是类目录，不像 `-include-runtime` 的 jar 那样自带 stdlib。
+  处理：①调用前临时设 `Continue`、用 `*>&1` 收流，只看 `$LASTEXITCODE`；②运行时 classpath 补 `kotlinc\lib\kotlin-stdlib.jar`（`check-list.ps1` 已按此写）；③把两侧 stderr 落日志文件（`out\a0\godownloads.log`、`kotlin-downloads.log`），判定只看退出码与对拍结果 —— 不要为了清静去删真实实现里的日志。
+  影响面：`scripts/check-kotlin.ps1`、`scripts/check-list.ps1`、`scripts/check-downloads.ps1`、后续所有 JVM 探针。
 
 - **K-29 对拍产物必须由程序直写 UTF-8 文件**
   症状：`/zip` 对拍第一次跑出几十条差异，全落在中文文件名与「打包 N 项」上，两侧的乱码还各不相同。
@@ -322,9 +322,23 @@
   处理：`share/PathUtil.fileBase` 重写为「先剥尾部分隔符 → 再取最后一段 → 空则返回 `File.separator`」，与 Go 逐平台一致（Android 上是 `/`，非法分支不受影响）。
   影响面：`A2-8`。
 
+- **K-36 下载记账存储层是「有序 KV + Sequence」，不是表问句**
+  症状：桌面 JVM 跑不了 `android.database.sqlite`（无 Robolectric、仓库里也没有 sqlite-jdbc），若把 bbolt 的业务函数直接改写成 SQL 问句，A2-9 的语义就无法离线对拍。
+  根因：`storage/downloads.go` 的全部语义都建立在 bbolt 的键空间上 —— `!retention` 键存保留条数、8 字节大端 id 作键、`Cursor.Prev()` 向前扫描 8 条找可合并的 preview、`NextSequence()` 发号。改成行存储后，这些都要重新用 `ORDER BY`/自增去表达，极易走样。
+  处理：`store/Downloads.kt` 先把 bbolt 抽成 `DownloadBucket`/`DownloadDb`（`nextSequence`/`get`/`put`/`delete`/`entries`/`bucketNames`，bucket 名即设备指纹），业务规则逐行移植进 `DownloadStore`（不碰 SQL）；探针用 `MemoryDownloadDb`（`TreeMap` + `DownloadStore.compareBytes`）。记录值用自定义定长二进制（对外不可见，`/api/downloads` 的 JSON 由 API 层重写），因此不需要 JSON 解析器。**A2-10 的 SQLite 实现只要兑现同一接口，`check-downloads.ps1` 的 328 行对拍就能原封不动地当回归。**
+  影响面：`A2-9`、`A2-10`、`A4-2`。
+
+- **K-37 含时间戳的实体与记录只能按归一化后的形状比对**
+  症状：`/api/downloads` 的实体直接比字节必挂，连 `body-length` 都对不上。
+  根因：时间戳取运行时时钟（Go `time.Now()` 带纳秒 9 位去尾零，Kotlin 探针固定整秒），两侧格式化后的长度本就不同；这不是实现差异。
+  处理：探针把 `\d{4}-\d{2}-\d{2}T...` 一律替换成 `TS` 再比较，`body-length` 也按归一化后的字节数比（`godownloads` 的 `normalize` 与 `DownloadsCheck` 的 `STAMP` 同一口径）；验收只要求「`started` 非空、`ended` 不早于 `started`」这类语义。
+  影响面：`A2-9`、后续 `ChatRoom`（A2-13）与 `A4-2` 的所有带时间的对拍。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-9 | ①`store/Downloads.kt`（`DownloadRecord`/`DownloadFileEntry`、`DownloadBucket`/`DownloadDb` 接口、`DownloadStore` 逐行移植 `storage/downloads.go`：`start`/`finish`/`append`/`load`/`setRetention`/`retention`/`clear`/`delete`/`markStaleRunning` + `recentPreview` 8 条回扫 + 5 分钟合并窗口 + 保留条数裁剪 + 定长编码）②`store/MemoryDownloadDb.kt`（`TreeMap` + 字节序比较器，探针专用）③`api/DownloadRecorder.kt`（`didOf` 取值、`capFiles` 500、发号与 active 登记、`CountingStream` 只数不下发、`complete` 幂等 + `declaredLength` 覆盖 total + `aborted`）④`api/DownloadsApi.kt`（405→400 无 did→`clear`/`delete`/`retention`→200；迷你 JSON 解码器；`map[string]any` 键序 `active`<`ok`<`records`<`retention`）⑤`api/HttpError.kt`（共享 `http.Error`）与 `api/FileTracking.kt`（`fileKind`/`fileDisplayName`/`statFile`，对应 `share/handler.go` 三处）⑥接入：`api/Transfers.kt` 的 `complete` 扩成 `(request, declaredLength, aborted)`、`net/HttpRequest` 加 `aborted`、`net/HttpServer` 在 `IOException` 时置位、`share/FileServer` 的写实体点统一走 `transfer?.wrap(...)`（`ZipApi` 改用共享 `httpError` 并回传声明长度）⑦对拍链路 `tools/probe/godownloads`（真实 `DownloadRecorder` + 真实 bbolt + `httptest.NewServer`）、`tools/probe/kotlin-downloadscheck`、`scripts/check-downloads.ps1`** | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-downloads.ps1` → `对拍通过：328 行完全一致`（89 例步骤 × 3~9 行），exit=0；附 Kotlin 自检 `[selfcheck] 保留条数损坏：读取报错「下载保留条数设置损坏」`（Go 侧没有公开接口能写坏这个键）。覆盖：单文件 5B/zip 声明 0→写时捕获 1234/zip 未声明 321（total 保持 0）/preview 同文件 5 分钟内合并成一条/同名不同文件不合并/aborted 不合并也不改历史/无 did 与非法 did 不记账、头非法回落 `?did=`/非法 kind 落库失败但句柄仍有效/保留条数 2 立即裁剪/append 恰好 5 分钟仍合并与 5 分 1 秒不合并/8 条后不再回扫/参数校验（非法 kind、空 did、非法 id、越界保留条数）/删除跳过 running 与忽略非法 id/清空连同 running/`MarkStaleRunning` 跨设备改 aborted/HTTP：GET 405、无 did 400、非法 did 400、空体、未知 action、`?did=` 删除、`ids` 含字符串、retention 2/-1/1.5、clear、clear 带未知嵌套键、70 KB 实体截断。回归：`check-kotlin.ps1` 通过、`check-zipdl.ps1` `290 行完全一致`、`go build ./...`/`go vet ./...` 退出码 0 | 无。坑位 K-36（存储层抽象，A2-10 接 SQLite）、K-37（时间戳归一化）、K-28 补第三条（探针 stderr）；顺手把 `tools/probe/out/oldsqlite.go` 改名为 `.go.txt`（`tools/probe/out` 虽被 gitignore，但 `go build ./...` 会把里面的 `.go` 当包编译，缺 `modernc.org/sqlite` 直接失败）。下一步 A2-10
 
 - **2026-12-01 | A2-8 | ①`api/UploadApi.kt`（405→400 未配置→413 声明超限→500 建目录→413 解析→400 无 file 分片→200；`BodyLimit` 等价 `MaxBytesReader`、限速走 `BandwidthManager.open`、`uniqueFilePath` 的 `(N)` 递增、`GoJsonWriter` 输出 ok/message/saved/failed）②支撑改动：`net/HttpResponse` 加 2048 小实体缓冲与 `flush()`（K-33）、`net/HttpServer` 加 `remoteAddr`/`tooMuchUnread`（提升为模块内可见，探针复用）/有界排空、`net/HttpStreams` 加 `remaining()`/`drain(limit)`、`share/PathUtil.fileBase` 重写（K-35）、`api/ByteOrder.kt` 抽出 UTF-8 字节序比较 ③对拍链路 `tools/probe/goupload`（真实 `share.NewHandler` + 真实 multipart 解析 + 真实 `os.Create` 落盘 + `httptest.NewServer`，裸 socket 造声明 2 GB+1）、`tools/probe/kotlin-uploadcheck`、`scripts/check-upload.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-upload.ps1` → `对拍通过：208 行完全一致`（26 例 × 8 行），exit=0；附 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`。覆盖：405 / 未配置 / 声明 2 GB+1（连 `Connection: close` 一起比）/ 非 multipart / 无 boundary / 截断 / 无 file 字段 / 单文件 / 落盘重名 `a(2).txt` / 双文件 / 同请求重名 `same(1).txt` / `.` / `..` / `/` / `\` / `filename=""` / 路径穿越 / `C:\dir\y.txt` / `.bashrc`→`(1).bashrc` / `a.`→`a(2).` / `a.tar.gz`→`a.tar(1).gz` / 中文件名 / emoji 字节序 / 空文件 / `filename*=UTF-8''` / 5 文件。回归：`check-kotlin.ps1` 通过、`check-list.ps1` `134 行完全一致`、`check-zipdl.ps1` `290 行完全一致`、`check-zip.ps1` store 逐字节一致 | 无。坑位 K-33/K-34/K-35；下一步 A2-9
 

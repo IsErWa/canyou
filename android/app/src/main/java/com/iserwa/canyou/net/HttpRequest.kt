@@ -30,6 +30,12 @@ class HttpRequest internal constructor(
     internal var contentLength: Long = -1
     internal var keepAlive: Boolean = false
 
+    /**
+     * 客户端是否已断开（写响应时抛 IOException，或连接被对端关掉）。
+     * 对应 Go 的 `request.Context().Err() != nil`：下载记账据此把记录写成 aborted。
+     */
+    internal var aborted: Boolean = false
+
     fun header(name: String): String? = headerMap[name.lowercase(Locale.ROOT)]?.firstOrNull()
 
     /** 同名多值原样取出，WebSocket 的 `tokenListContainsValue` 要遍历整个列表 */

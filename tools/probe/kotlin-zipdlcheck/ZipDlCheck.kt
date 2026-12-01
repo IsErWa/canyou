@@ -279,7 +279,8 @@ private class ProbeTracker : TransferTracker {
         val name: String,
         val files: List<TransferFile>,
         val count: Int,
-        val total: Long,
+        /** 对应 `countingWriter.captureHeader`：响应声明了长度就以它为准覆盖 */
+        var total: Long,
     ) {
         var bytes = 0L
         var status = "done"
@@ -304,10 +305,12 @@ private class ProbeTracker : TransferTracker {
             }
         }
 
-        override fun complete(request: HttpRequest) {
+        override fun complete(request: HttpRequest, declaredLength: Long?, aborted: Boolean) {
             if (state.completed) return
             state.completed = true
-            state.status = "done" // 探针里的请求不会被取消，真实实现按上下文取消判 aborted
+            // 探针里的请求不会被取消，真实实现按上下文/写失败判 aborted
+            state.status = if (aborted || request.aborted) "aborted" else "done"
+            if (declaredLength != null && declaredLength >= 0) state.total = declaredLength
         }
     }
 }

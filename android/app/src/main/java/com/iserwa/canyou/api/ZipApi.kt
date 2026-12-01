@@ -49,20 +49,20 @@ class ZipApi(
 
     fun serve(request: HttpRequest, response: HttpResponse) {
         if (request.method != "POST") {
-            error(response, 405, "打包下载仅支持 POST")
+            httpError(response, 405, "打包下载仅支持 POST")
             return
         }
         val form = try {
             UrlEncodedForm.parse(request)
         } catch (e: UrlEncodedForm.Invalid) {
-            error(response, 400, "请求参数解析失败")
+            httpError(response, 400, "请求参数解析失败")
             return
         }
 
         // base：当前查看目录，作为 zip 命名根；缺省为共享根
         val base = resolve(form.value("base"))
         if (base == null || !base.valid) {
-            error(response, 400, "非法路径")
+            httpError(response, 400, "非法路径")
             return
         }
 
@@ -73,23 +73,23 @@ class ZipApi(
                 if (raw.isEmpty()) continue
                 val target = resolve(raw)
                 if (target == null || !target.valid) {
-                    error(response, 400, "非法路径")
+                    httpError(response, 400, "非法路径")
                     return
                 }
                 // 目标必须位于 base 之内，避免 zip 条目路径逃逸出当前查看目录
                 if (!withinBase(base.parts, target.parts)) {
-                    error(response, 400, "非法路径")
+                    httpError(response, 400, "非法路径")
                     return
                 }
                 if (stat(target.file) == null) {
-                    error(response, 404, "文件不存在")
+                    httpError(response, 404, "文件不存在")
                     return
                 }
                 targets.add(target)
             }
         }
         if (targets.isEmpty()) {
-            error(response, 400, "未选择任何文件")
+            httpError(response, 400, "未选择任何文件")
             return
         }
 
@@ -122,12 +122,16 @@ class ZipApi(
             val sink = transfer?.wrap(response.body()) ?: response.body()
             ZipStreamWriter(sink, limiter).write(entries, store)
         } catch (e: IOException) {
-            // zip 头可能已写出，无法再改写响应，仅记录（与 PC 版一致）
+            // zip 头可能已写出，无法再改写响应，仅记录（与 PC 版一致）；
+            // 写实体失败通常意味着客户端已断开，记账据此落 aborted
+            request.aborted = true
             System.err.println("共享服务异常: ${e.message}")
         } catch (e: RuntimeException) {
             System.err.println("共享服务异常: ${e.message}")
         } finally {
-            transfer?.complete(request)
+            // 对应 Go 的 defer tracker.Complete(request)：declaredLength 即写器捕获的
+            // Content-Length（store 模式有、deflate 模式没有）
+            transfer?.complete(request, response.header("Content-Length")?.toLongOrNull(), request.aborted)
         }
     }
 
@@ -246,18 +250,6 @@ class ZipApi(
                 modified = if (entry.modifiedUnix == 0L) "" else GoTime.rfc3339Nano(entry.modifiedUnix * 1000L),
             )
         }
-    }
-
-    // ---- 错误 ----
-
-    /** Go 的 `http.Error`：纯文本一行 + nosniff + 真实 Content-Length（这些分支都还没写过头） */
-    private fun error(response: HttpResponse, status: Int, text: String) {
-        response.status = status
-        response.header("Content-Type", "text/plain; charset=utf-8")
-        response.header("X-Content-Type-Options", "nosniff")
-        val body = PathUtil.errorBody(text)
-        response.header("Content-Length", body.size.toString())
-        response.write(body)
     }
 
     private companion object {

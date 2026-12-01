@@ -1,5 +1,6 @@
 package com.iserwa.canyou.share
 
+import com.iserwa.canyou.api.Transfer
 import com.iserwa.canyou.bandwidth.RateLimiter
 import com.iserwa.canyou.net.HttpProto
 import com.iserwa.canyou.net.HttpRequest
@@ -21,11 +22,22 @@ import java.security.SecureRandom
  */
 class FileServer(private val root: File) {
 
-    fun serve(request: HttpRequest, response: HttpResponse, limiter: RateLimiter? = null) {
-        servePath(request, response, request.decodedPath(), limiter)
+    fun serve(
+        request: HttpRequest,
+        response: HttpResponse,
+        limiter: RateLimiter? = null,
+        transfer: Transfer? = null,
+    ) {
+        servePath(request, response, request.decodedPath(), limiter, transfer)
     }
 
-    fun servePath(request: HttpRequest, response: HttpResponse, urlPath: String, limiter: RateLimiter?) {
+    fun servePath(
+        request: HttpRequest,
+        response: HttpResponse,
+        urlPath: String,
+        limiter: RateLimiter?,
+        transfer: Transfer? = null,
+    ) {
         if (urlPath.endsWith("/index.html")) {
             localRedirect(request, response, "./")
             return
@@ -44,7 +56,7 @@ class FileServer(private val root: File) {
         if (!isDirectory && urlPath.endsWith("/")) {
             val base = PathUtil.base(urlPath)
             if (base == "/" || base == ".") {
-                error(response, "http: attempting to traverse a non-directory", 500, 0)
+                error(response, "http: attempting to traverse a non-directory", 500, 0, transfer)
                 return
             }
             localRedirect(request, response, "../$base")
@@ -59,10 +71,10 @@ class FileServer(private val root: File) {
             }
         }
         if (isDirectory) {
-            serveDirectory(request, response, target)
+            serveDirectory(request, response, target, transfer)
             return
         }
-        serveContent(request, response, target, name, limiter)
+        serveContent(request, response, target, name, limiter, transfer)
     }
 
     // ---- serveContent ----
@@ -73,6 +85,7 @@ class FileServer(private val root: File) {
         file: File,
         name: String,
         limiter: RateLimiter?,
+        transfer: Transfer?,
     ) {
         val size = file.length()
         val modtime = file.lastModified()
@@ -126,13 +139,13 @@ class FileServer(private val root: File) {
         if (rangeHeader != null) {
             val parsed = HttpProto.parseRange(rangeHeader, size)
             if (parsed.malformed) {
-                error(response, "invalid range", 416, modtime)
+                error(response, "invalid range", 416, modtime, transfer)
                 return
             }
             if (parsed.noOverlap) {
                 if (size != 0L) {
                     response.header("Content-Range", "bytes */$size")
-                    error(response, "invalid range: failed to overlap", 416, modtime)
+                    error(response, "invalid range: failed to overlap", 416, modtime, transfer)
                     return
                 }
             } else {
@@ -155,7 +168,7 @@ class FileServer(private val root: File) {
                 response.writeNoBody(length)
                 return
             }
-            writeMultipart(response.body(), ranges, file, contentType, size, boundary, limiter)
+            writeMultipart(body(response, transfer), ranges, file, contentType, size, boundary, limiter)
             return
         }
 
@@ -176,12 +189,17 @@ class FileServer(private val root: File) {
             response.writeNoBody(length)
             return
         }
-        copyRange(file, start, length, response.body(), limiter)
+        copyRange(file, start, length, body(response, transfer), limiter)
     }
 
     // ---- 目录 ----
 
-    private fun serveDirectory(request: HttpRequest, response: HttpResponse, dir: File) {
+    private fun serveDirectory(
+        request: HttpRequest,
+        response: HttpResponse,
+        dir: File,
+        transfer: Transfer?,
+    ) {
         val dirMod = dir.lastModified()
         if (HttpProto.checkIfModifiedSince(request.header("if-modified-since"), dirMod) == HttpProto.COND_FALSE) {
             notModified(response, dirMod)
@@ -195,7 +213,7 @@ class FileServer(private val root: File) {
         if (request.method == "HEAD") {
             response.writeNoBody(body.size.toLong())
         } else {
-            response.body().write(body)
+            body(response, transfer).write(body)
         }
     }
 
@@ -262,7 +280,13 @@ class FileServer(private val root: File) {
      * 再给 text/plain; charset=utf-8 与 nosniff，实体以换行结尾并带 Content-Length。
      * 探针实测：416 响应仍保留 Last-Modified。
      */
-    private fun error(response: HttpResponse, text: String, code: Int, modtime: Long) {
+    private fun error(
+        response: HttpResponse,
+        text: String,
+        code: Int,
+        modtime: Long,
+        transfer: Transfer? = null,
+    ) {
         response.status = code
         response.header("Cache-Control", null)
         response.header("Content-Encoding", null)
@@ -275,9 +299,16 @@ class FileServer(private val root: File) {
         if (code == 304 || code < 200) {
             response.writeNoBody(0)
         } else {
-            response.body().write(body)
+            body(response, transfer).write(body)
         }
     }
+
+    /**
+     * 记账句柄：只在真正写实体的那一刻包一层，绝不提前取 [HttpResponse.body]
+     * （那会立刻提交响应头，301/304 的 Location 与 Last-Modified 就丢了）。
+     */
+    private fun body(response: HttpResponse, transfer: Transfer?): OutputStream =
+        transfer?.wrap(response.body()) ?: response.body()
 
     // ---- 多区间（multipart/byteranges） ----
 

@@ -115,6 +115,8 @@ class HttpServer(
                         response.header("Content-Type", "text/plain; charset=utf-8")
                         response.write("internal error: ${e.message}".toByteArray(StandardCharsets.UTF_8))
                     }
+                    // 写响应失败说明对端已经走了，对应 Go 里 request.Context() 被取消
+                    if (e is IOException) request.aborted = true
                 }
                 // Go 在落头之前就决定要不要保持连接：请求体剩得太多（>256 KiB）就直接发
                 // `Connection: close`，不等写完响应再断（server.go 的 unreadDataSize 分支）

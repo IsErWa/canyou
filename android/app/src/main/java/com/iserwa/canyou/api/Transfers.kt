@@ -33,8 +33,19 @@ interface Transfer {
     /** 包装响应体，累计实际下发字节（PC 版 `countingWriter`） */
     fun wrap(out: OutputStream): OutputStream
 
-    /** 收尾：注销在途登记并把 running 记录改写为 done / aborted */
-    fun complete(request: HttpRequest)
+    /**
+     * 收尾：注销在途登记并把 running 记录改写为 done / aborted。
+     *
+     * [declaredLength] 对应 PC 版 `countingWriter.captureHeader`：落头发完响应时
+     * `Content-Length` 有值就以它为准覆盖声明总大小（单文件与 store 打包都靠这条）；
+     * 未声明（chunked）则保留 [TransferTracker.begin] 给的值。
+     * [aborted] 对应 Go 的 `request.Context().Err() != nil`：客户端断开后写作 aborted。
+     */
+    fun complete(
+        request: HttpRequest,
+        declaredLength: Long? = null,
+        aborted: Boolean = false,
+    )
 }
 
 /** 对应 `storage.DownloadFile`：记录里的每个文件明细 */
