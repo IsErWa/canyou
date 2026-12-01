@@ -6,7 +6,7 @@
 
 ## 当前焦点
 
-- 进行中：`A2-7` 已完成（`ZipApi` + 下载记录接入，来源 `share/zip.go`、`share/download.go`）；下一项 `A2-8`（`UploadApi`，来源 `share/upload.go`）。`A2-1`..`A2-7` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 逐行对拍、`A2-7` 有 `/zip` 逐行对拍（响应字节 + 落库记录）。
+- 进行中：`A2-8` 已完成（`UploadApi`，来源 `share/upload.go`）；下一项 `A2-9`（`DownloadsApi` + `DownloadRecorder`，来源 `share/download.go`、`storage/downloads.go`）。`A2-1`..`A2-8` 已全部落地并通过 Kotlin 编译检查，其中 `A2-5` 有 zip 字节级回归、`A2-6` 有 `/api/list` 逐行对拍、`A2-7` 有 `/zip` 逐行对拍、`A2-8` 有 `/upload` 逐行对拍（响应头 + JSON 实体 + 落盘目录清单）。
 - 工具链现状（K-8 补充）：**kotlinc 可用**（IntelliJ IDEA 自带的发行版，`scripts/check-kotlin.ps1` 一键全量编译 `android/` 源码）；Gradle / AGP / Android SDK 仍缺，`assembleDebug` 与 Android API 可用性仍不可验证。
 - 卡点：`A1-1` 仍 `blocked`（无 SDK/Gradle）。
   解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
@@ -29,10 +29,10 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A1-1 | Gradle/AGP 工程与目录骨架 | blocked | 本次提交 | `android/` 骨架已落地（`settings.gradle.kts`、AGP 8.5.2 + Gradle 8.7、`app/` 模块、manifest、res）；`assembleDebug` **未验证**：无 Android SDK 与 Gradle（K-8） | 2026-12-01 |
-| A1-2 | webui 资产同步任务 | in-progress | 本次提交 | `syncWebuiAssets`（Sync）把 `internal/webui/{templates,styles,scripts}` 拷到 `build/generated/webuiAssets/webui/**`，源目录零改动；需构建后比对产物 | 2026-12-01 |
-| A1-3 | 源码分层包结构 | in-progress | 本次提交 | 六包 `app/api/net/ws/zip/store` 已建（包内各有一个真实常量文件）；循环依赖需编译期确认 | 2026-12-01 |
-| A1-4 | ZXing core 二维码依赖 | in-progress | 本次提交 | 只声明 `com.google.zxing:core:3.5.3`，未引入任何 CameraX/AndroidX Camera artifact；依赖树待 `./gradlew :app:dependencies` 核对 | 2026-12-01 |
+| A1-1 | Gradle/AGP 工程与目录骨架 | blocked | `3ba05a1` | `android/` 骨架已落地（`settings.gradle.kts`、AGP 8.5.2 + Gradle 8.7、`app/` 模块、manifest、res）；`assembleDebug` **未验证**：无 Android SDK 与 Gradle（K-8） | 2026-12-01 |
+| A1-2 | webui 资产同步任务 | in-progress | `3ba05a1` | `syncWebuiAssets`（Sync）把 `internal/webui/{templates,styles,scripts}` 拷到 `build/generated/webuiAssets/webui/**`，源目录零改动；需构建后比对产物 | 2026-12-01 |
+| A1-3 | 源码分层包结构 | in-progress | `3ba05a1` | 六包 `app/api/net/ws/zip/store` 已建（包内各有一个真实常量文件）；循环依赖需编译期确认 | 2026-12-01 |
+| A1-4 | ZXing core 二维码依赖 | in-progress | `3ba05a1` | 只声明 `com.google.zxing:core:3.5.3`，未引入任何 CameraX/AndroidX Camera artifact；依赖树待 `./gradlew :app:dependencies` 核对 | 2026-12-01 |
 
 ### Phase 2 服务端移植
 
@@ -42,10 +42,10 @@
 | A2-2 | `MultipartStream` | done | `a44ca4f` | 编译通过；边扫边界边落盘（超 32 MiB 转临时文件）、preamble 1 MiB 上限、解析失败清理临时文件；字段口径照 `share/upload.go` | 2026-12-01 |
 | A2-3 | `RangeSpec` 与静态文件服务 | done | `26ede84` | 编译通过（本轮修掉 `checkIfMatch`/`checkIfNoneMatch` 的 `String?` 推断错误）；判定顺序、416/304/206、多区间 boundary 60 hex 照 `ProbeServer.java`（K-14） | 2026-12-01 |
 | A2-4 | `TokenBucket` 双层限速 | done | `a959a6b` | 编译通过；容量 `min(64 KiB, rate/10)`、单块 32 KiB、generation 防热更新补额度、5 分钟空闲清扫，全部照 `internal/bandwidth/limiter.go` | 2026-12-01 |
-| A2-5 | `ZipStreamWriter` | done | 本次提交 | `scripts/check-zip.ps1`：`store 产物与 Go 逐字节一致`（1286808 字节、长度预估相等）、补零分支同长、deflate 8/8 条回读一致 | 2026-12-01 |
+| A2-5 | `ZipStreamWriter` | done | `8614291` | `scripts/check-zip.ps1`：`store 产物与 Go 逐字节一致`（1286808 字节、长度预估相等）、补零分支同长、deflate 8/8 条回读一致 | 2026-12-01 |
 | A2-6 | `ListApi` | done | `2008d57` | `scripts/check-list.ps1`：24 例请求 + 7 例 JSON 转义，`对拍通过：134 行完全一致`；覆盖 200/404/400/405、穿越收敛、`null`/空体/重复键/尾随垃圾、`items` 为 `null` 的错误形态、CJK/emoji/`&`/U+2028 及银行家舍入 | 2026-12-01 |
-| A2-7 | `ZipApi` + 下载记录接入 | done | 本次提交 | `scripts/check-zipdl.ps1`：30 例请求（单文件/单目录/多目标/逗号分隔/base 子目录/空目录/字节序/根混合/缺失/越界/等于 base/父级/`..` 收敛/非法转义/`;` 分隔/GET/无 did/非法 did/deflate×2 等），`对拍通过：290 行完全一致`；store 用例 `body-sha256` 与 Go 逐字节相同且 `Content-Length` 相等，deflate 只比条目结构（K-9/K-29）；下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果） | 2026-12-01 |
-| A2-8 | `UploadApi` | pending | — | 2 GB 上限、改名递增、无残留 | — |
+| A2-7 | `ZipApi` + 下载记录接入 | done | `679b8e5` | `scripts/check-zipdl.ps1`：30 例请求（单文件/单目录/多目标/逗号分隔/base 子目录/空目录/字节序/根混合/缺失/越界/等于 base/父级/`..` 收敛/非法转义/`;` 分隔/GET/无 did/非法 did/deflate×2 等），`对拍通过：290 行完全一致`；store 用例 `body-sha256` 与 Go 逐字节相同且 `Content-Length` 相等，deflate 只比条目结构（K-9/K-29）；下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果） | 2026-12-01 |
+| A2-8 | `UploadApi` | done | 本次提交 | `scripts/check-upload.ps1`：26 例请求（405 / 未配置 / 声明 2 GB+1 / 非 multipart / 无 boundary / 截断 / 无 file 分片 / 单文件 / 落盘重名 / 双文件 / 同请求重名 / 非法名 ×4 / 路径穿越 / Windows 路径 / 点文件 / 尾点 / 双扩展 / `filename*` / 空文件 / CJK / emoji 序 / 5 文件），`对拍通过：208 行完全一致`（响应头 + JSON 实体 + 落盘目录清单）；另跑 Kotlin 自检 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`（K-12；Go 侧需真灌 2 GB 才走得到） | 2026-12-01 |
 | A2-9 | `DownloadsApi` + `DownloadRecorder` | pending | — | 三类型三态、合并窗口、保留条数 | — |
 | A2-10 | SQLite 打开与迁移 | pending | — | schema 与旧 Go `sqlite.go` 一致；版本拦截生效 | — |
 | A2-11 | `GateApi` | pending | — | 403/500 语义、`check` 不新增、`theme` 不补建 | — |
@@ -304,9 +304,29 @@
   处理：不在安卓侧模拟这处平台差异（照「平台导致的不同可接受」处理）；`PathUtil.clean` 保持只按 `/` 切分。若将来要一致，应在两端一起改。
   影响面：`A2-7`、`A6-2` 平台差异清单。
 
+- **K-33 Go 的响应成帧有三条隐藏契约，必须移植进自写 HTTP 层**
+  症状：小 JSON 响应在 Kotlin 侧要么少 `Content-Length`、要么无谓分块；而 `/zip` 的 deflate 用例反过来凭空多出 `Content-Length`（Go 侧是 `-`）。
+  根因：①`net/http` 给响应套了 2048 字节的 bufio，处理器结束时若缓冲没溢出，就把已写字节数补成 `Content-Length`（`bufferBeforeChunkingSize`）；②`http.Flusher.FlushError()` 会先 `WriteHeader(200)` 再逼 chunkWriter 落头，此时 handlerDone 仍为 false，所以**未声明长度的响应一旦 Flush 就必然是 chunked**（`share/zip.go` 的 deflate 分支正是如此）；③`maxPostHandlerReadBytes = 256 KiB`，且「未读请求体超过它 → 立刻 `Connection: close`」是在**落响应头之前**判定的（`server.go` 的 `unreadDataSizeLocked` 分支），不是写完再断。
+  处理：`net/HttpResponse` 加 `SmallBody`（2048 内先攒着，`finish()` 时回填 `Content-Length`；溢出才转 chunked）与 `flush()`（强制从此刻起分块，`ZipApi` 在写 zip 前显式调用）；`HttpServer` 在 `response.finish()` 之前用 `tooMuchUnread()`（`LimitedStream.remaining() > 256 KiB`）置 `closeAfter`，并把 `out.flush()` 提到排空之前，排空失败直接断连。
+  影响面：`A2-1`、`A2-7`、`A2-8`，后续所有写响应的 API 都只能走这两条路径之一。
+
+- **K-34 上传失败明细里的 OS 错误文本按平台走，只对齐基名与条数**
+  症状：若要求 `/upload` 的 `failed` 数组逐字节 parity，跳平台必挂。
+  根因：`saveUploadedFile` 的失败文案是 `fmt.Sprintf("%s（%v）", base, err)`，`err` 来自 `os.Create`/`io.Copy`，Windows 与 Android 的错误字符串不同（`Access is denied.` vs `EACCES (Permission denied)`）。
+  处理：对拍只覆盖「非法文件名」这类自产错误（两端都是 `非法文件名`），OS 错误只断言「有 failed、基名对、条数对」。另一条必须照实测的：Windows 上 `os.Create("a.")` 会静默落盘成 `a`，而 `filepath.Base` 回显仍是 `a(2).` —— `trailing-dot-collision` 用例按此对齐（saved 报 `a(2).`，目录里是 `a`）。
+  影响面：`A2-8`、`A4-2`。
+
+- **K-35 `filepath.Base` 在 Windows 上回 `\`，安卓侧要按平台分隔符回填**
+  症状：`illegal-slash` 用例两端 failed 文案不同（Go 是 `\（非法文件名）`，Kotlin 原实现是 `.（非法文件名）`）。
+  根因：Go `filepath.Base("")` / `Base("/")` 剥完尾部分隔符后若为空，返回 `string(filepath.Separator)`；Windows 上就是 `\`，恰好又被 `saveUploadedFile` 判成非法名。
+  处理：`share/PathUtil.fileBase` 重写为「先剥尾部分隔符 → 再取最后一段 → 空则返回 `File.separator`」，与 Go 逐平台一致（Android 上是 `/`，非法分支不受影响）。
+  影响面：`A2-8`。
+
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A2-8 | ①`api/UploadApi.kt`（405→400 未配置→413 声明超限→500 建目录→413 解析→400 无 file 分片→200；`BodyLimit` 等价 `MaxBytesReader`、限速走 `BandwidthManager.open`、`uniqueFilePath` 的 `(N)` 递增、`GoJsonWriter` 输出 ok/message/saved/failed）②支撑改动：`net/HttpResponse` 加 2048 小实体缓冲与 `flush()`（K-33）、`net/HttpServer` 加 `remoteAddr`/`tooMuchUnread`（提升为模块内可见，探针复用）/有界排空、`net/HttpStreams` 加 `remaining()`/`drain(limit)`、`share/PathUtil.fileBase` 重写（K-35）、`api/ByteOrder.kt` 抽出 UTF-8 字节序比较 ③对拍链路 `tools/probe/goupload`（真实 `share.NewHandler` + 真实 multipart 解析 + 真实 `os.Create` 落盘 + `httptest.NewServer`，裸 socket 造声明 2 GB+1）、`tools/probe/kotlin-uploadcheck`、`scripts/check-upload.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-upload.ps1` → `对拍通过：208 行完全一致`（26 例 × 8 行），exit=0；附 `[selfcheck] 解析中途越限：413 + Connection: close，无残留`。覆盖：405 / 未配置 / 声明 2 GB+1（连 `Connection: close` 一起比）/ 非 multipart / 无 boundary / 截断 / 无 file 字段 / 单文件 / 落盘重名 `a(2).txt` / 双文件 / 同请求重名 `same(1).txt` / `.` / `..` / `/` / `\` / `filename=""` / 路径穿越 / `C:\dir\y.txt` / `.bashrc`→`(1).bashrc` / `a.`→`a(2).` / `a.tar.gz`→`a.tar(1).gz` / 中文件名 / emoji 字节序 / 空文件 / `filename*=UTF-8''` / 5 文件。回归：`check-kotlin.ps1` 通过、`check-list.ps1` `134 行完全一致`、`check-zipdl.ps1` `290 行完全一致`、`check-zip.ps1` store 逐字节一致 | 无。坑位 K-33/K-34/K-35；下一步 A2-9
 
 - **2026-12-01 | A2-7 | ①`api/ZipApi.kt`（405→400 表单→400 base→逐目标 400/404→400 空选；UTF-8 字节序收集、跳过 symlink、store 长度预估与降级 deflate、`Content-Disposition` 与 `Content-Length`、`http.Error` 语义的错误体）②`api/GoTime.kt`（`time.RFC3339Nano`：9 位小数去尾零、零偏移写 `Z`）③`api/Transfers.kt` 补 `TransferTracker`/`Transfer` 抽象与 `deviceIdOf`（`X-Device-ID` 优先、`?did=` 取最后一个有效值）、`net/Form.kt` 抽出可返回 null 的 `queryUnescape` ④对拍链路 `tools/probe/gozipdl`（真实 `share.NewHandler` + 真实 `DownloadRecorder` + bbolt 落库 + `httptest.NewServer` 真连接，`-out` 直写 UTF-8）、`tools/probe/kotlin-zipdlcheck`（自解中央目录回读、注入 Windows 权限位、本地 ProbeTracker）、`scripts/check-zipdl.ps1`** | `powershell -ExecutionPolicy Bypass -File scripts\check-zipdl.ps1` → `对拍通过：290 行完全一致`（30 例 × 8~9 行），exit=0。覆盖：单文件/单目录/多目标/逗号分隔/空白片/尾斜杠/`base` 子目录/`base` 嵌套/`base=/`/空目录（22 字节空包）/字节序/根混合 10 条目/缺失 404/越界与等于 base 400/父级 400/`..` 收敛 200/`../../etc/passwd` 404/`;` 400/`%zz` 400/纯查询串 200/`?did=` 与 `X-Device-ID` 记账/无 did 与非法 did 不记账/deflate×2；store 用例 `body-sha256` 与 Go 逐字节相同（等价于证明条目名、mtime extra、DOS 时间、权限位、`Content-Length` 全对齐），下载记录 kind/name/count/total/status/files 逐字段对齐（Go 侧读的是 bbolt 落库结果）。回归：`check-kotlin.ps1` 通过、`check-list.ps1` `134 行完全一致`、`check-zip.ps1` 1286808 字节逐字节一致 | 无。坑位 K-29/K-30/K-31/K-32；下一步 A2-8
 

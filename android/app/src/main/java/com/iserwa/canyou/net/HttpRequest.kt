@@ -20,6 +20,12 @@ class HttpRequest internal constructor(
     /** 请求体：chunked 或按 Content-Length 截断；无实体时读到立即返回 -1 */
     internal var body: InputStream = ByteArray(0).inputStream()
 
+    /**
+     * 客户端地址，形如 `1.2.3.4:5678`，对应 Go 的 `r.RemoteAddr`。
+     * 限速按 IP 分桶与 `device.PeerIP` 都靠它；由 [HttpServer] 在接连接时填。
+     */
+    internal var remoteAddr: String = ""
+
     internal var transferEncoding: String = ""
     internal var contentLength: Long = -1
     internal var keepAlive: Boolean = false

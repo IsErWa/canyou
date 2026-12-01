@@ -101,6 +101,7 @@ class HttpServer(
                     return
                 } ?: return
 
+                request.remoteAddr = remoteAddress(socket)
                 val response = HttpResponse(out, request, raw, socket)
                 val keepAlive = request.keepAlive
                 try {
@@ -114,6 +115,11 @@ class HttpServer(
                         response.header("Content-Type", "text/plain; charset=utf-8")
                         response.write("internal error: ${e.message}".toByteArray(StandardCharsets.UTF_8))
                     }
+                }
+                // Go 在落头之前就决定要不要保持连接：请求体剩得太多（>256 KiB）就直接发
+                // `Connection: close`，不等写完响应再断（server.go 的 unreadDataSize 分支）
+                if (!response.committed && !response.hijacked && tooMuchUnread(request)) {
+                    response.closeAfter = true
                 }
                 response.finish()
                 if (response.hijacked) {
@@ -129,9 +135,11 @@ class HttpServer(
                     socket.setSoLinger(true, 0)
                     return
                 }
-                drain(request)
+                // 先把响应刷出去，再排空请求体：排空失败（声明 2 GB 却一个字节没发、超限）时
+                // 响应已经完整送达，直接断连即可，与 net/http 的观感一致（K-33）
                 out.flush()
-                if (!keepAlive || response.closeAfter) return
+                val drained = drain(request)
+                if (!keepAlive || response.closeAfter || !drained) return
             }
         } catch (e: IOException) {
             // 客户端断连、超时都属正常收尾
@@ -146,11 +154,28 @@ class HttpServer(
         }
     }
 
-    /** 请求体未被处理器读尽时必须排空，否则残字节会被当成下一个请求 */
-    private fun drain(request: HttpRequest) {
+    /**
+     * 请求体未被处理器读尽时必须排空，否则残字节会被当成下一个请求。
+     * 与 Go 一样只肯读 [MAX_POST_HANDLER_READ] 字节，读不完就断连；返回是否已排空。
+     */
+    private fun drain(request: HttpRequest): Boolean = try {
         when (val body = request.body) {
-            is LimitedStream -> body.drain()
-            is ChunkedStream -> body.drain()
+            is LimitedStream -> body.drain(MAX_POST_HANDLER_READ)
+            is ChunkedStream -> body.drain(MAX_POST_HANDLER_READ)
+            else -> true
+        }
+    } catch (e: IOException) {
+        false
+    }
+
+    /** Go 的 `r.RemoteAddr` 形态：`1.2.3.4:5678` */
+    private fun remoteAddress(socket: Socket): String {
+        val address = socket.remoteSocketAddress
+        return if (address is InetSocketAddress) {
+            val host = address.address?.hostAddress ?: ""
+            if (host.contains(':')) "[$host]:${address.port}" else "$host:${address.port}"
+        } else {
+            address?.toString() ?: ""
         }
     }
 
@@ -173,5 +198,19 @@ class HttpServer(
     companion object {
         /** 空闲连接的整体读超时；升级成 WebSocket 后由 `hijack()` 清零 */
         const val SOCKET_TIMEOUT_MS = 20_000
+
+        /** Go 的 `maxPostHandlerReadBytes`：处理器未读尽的请求体最多代排这么多 */
+        const val MAX_POST_HANDLER_READ = 256 * 1024
     }
+}
+
+/**
+ * 未读请求体是否已超过【代排上限】——超过就无法对齐下一条请求，只能断连。
+ * 等同 Go `unreadDataSizeLocked() > maxPostHandlerReadBytes`；它是在落响应头**之前**判定的，
+ * 所以声明 2 GB 却一个字节不发时，413 也会带 `Connection: close`。
+ * 服务端与 A2-8 对拍探针共用这一条规则。
+ */
+internal fun tooMuchUnread(request: HttpRequest): Boolean {
+    val body = request.body
+    return body is LimitedStream && body.remaining() > HttpServer.MAX_POST_HANDLER_READ
 }

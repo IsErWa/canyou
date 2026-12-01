@@ -9,7 +9,6 @@ import com.iserwa.canyou.zip.ZipEntrySpec
 import com.iserwa.canyou.zip.ZipStreamWriter
 import java.io.File
 import java.io.IOException
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.attribute.BasicFileAttributes
@@ -116,7 +115,10 @@ class ZipApi(
             if (store) {
                 response.header("Content-Length", total.toString())
             }
-            // response.body() 在此提交响应头（store 带长度、deflate 走 chunked），随后才写字节
+            // 先下发响应头（Go 的 flusher.Flush）：浏览器第一时间弹下载框；也因为这一刻还没写完，
+            // deflate 模式不会被推导出 Content-Length，只能分块
+            response.flush()
+            // 接着才是实体：store 带长度、deflate 走 chunked
             val sink = transfer?.wrap(response.body()) ?: response.body()
             ZipStreamWriter(sink, limiter).write(entries, store)
         } catch (e: IOException) {
@@ -272,17 +274,6 @@ class ZipApi(
          * 目录条目按名字的 **UTF-8 字节序** 排序：Go 的 `sort.Strings` 走字节比较，
          * 与 Java 的 UTF-16 码元序在 emoji 这类辅助平面字符上结论不同（A2-7 对拍覆盖）。
          */
-        val NAME_ORDER = Comparator<File> { a, b -> compareBytes(a.name, b.name) }
-
-        fun compareBytes(a: String, b: String): Int {
-            val x = a.toByteArray(StandardCharsets.UTF_8)
-            val y = b.toByteArray(StandardCharsets.UTF_8)
-            val common = minOf(x.size, y.size)
-            for (i in 0 until common) {
-                val diff = (x[i].toInt() and 0xff) - (y[i].toInt() and 0xff)
-                if (diff != 0) return diff
-            }
-            return x.size - y.size
-        }
+        val NAME_ORDER = Comparator<File> { a, b -> compareUtf8(a.name, b.name) }
     }
 }

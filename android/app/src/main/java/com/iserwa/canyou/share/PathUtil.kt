@@ -1,5 +1,7 @@
 package com.iserwa.canyou.share
 
+import java.io.File
+
 /**
  * URL 路径的规范化，逐条对应 Go 的 `path.Clean` / `path.Base`。
  *
@@ -78,12 +80,20 @@ object PathUtil {
     /** Go 的 `path.Join(base, name)`：`/` 与 `a` 拼成 `/a`，不会出现双斜杠 */
     fun join(base: String, name: String): String = clean("$base/$name")
 
-    /** Go 的 `filepath.Base` 在 Windows 下的行为：`\` 与 `/` 都算分隔符 */
+    /**
+     * Go 的 `filepath.Base`：末尾分隔符不算，全分隔符或空串返回 `File.separator`。
+     * Windows 下 `\` 与 `/` 都算分隔符，与 `filepath` 一致（上传只取基名靠它防穿越）。
+     */
     fun fileBase(filename: String): String {
-        val cut = maxOf(filename.lastIndexOf('\\'), filename.lastIndexOf('/'))
-        val s = if (cut >= 0) filename.substring(cut + 1) else filename
-        return if (s.isEmpty()) "." else s
+        var end = filename.length
+        while (end > 0 && isSeparator(filename[end - 1])) end--
+        var s = filename.substring(0, end)
+        val cut = maxOf(s.lastIndexOf('\\'), s.lastIndexOf('/'))
+        if (cut >= 0) s = s.substring(cut + 1)
+        return if (s.isEmpty()) File.separator else s
     }
+
+    private fun isSeparator(c: Char): Boolean = c == '/' || c == '\\'
 
     /** `http.Error` 与 416 共用的错误实体：纯文本一行，带 `X-Content-Type-Options: nosniff` */
     fun errorBody(text: String): ByteArray = (text + "\n").toByteArray(Charsets.UTF_8)

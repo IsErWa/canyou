@@ -114,11 +114,24 @@ internal class LimitedStream(private val input: InputStream, private var left: L
         return n
     }
 
-    fun drain() {
+    /** 还剩多少字节没读；对应 Go `body.unreadDataSizeLocked()` 的 Content-Length 分支 */
+    fun remaining(): Long = if (left > 0) left else 0
+
+    /**
+     * 排空未读请求体，最多读 [limit] 字节；返回是否已排空。
+     *
+     * 上限照 Go 的 `maxPostHandlerReadBytes`（256 KiB）：超限就不再读、直接断连，
+     * 否则声明 2 GB 的请求会让连接挂到超时（A2-8 的 K-33）。
+     */
+    fun drain(limit: Int): Boolean {
         val sink = ByteArray(8192)
-        while (read(sink, 0, sink.size) > 0) {
-            // 排空即可
+        var provided = 0
+        while (provided < limit) {
+            val n = read(sink, 0, minOf(sink.size, limit - provided))
+            if (n <= 0) break
+            provided += n
         }
+        return left <= 0
     }
 }
 
@@ -162,10 +175,15 @@ internal class ChunkedStream(private val input: InputStream) : InputStream() {
         return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
     }
 
-    fun drain() {
+    /** 同 [LimitedStream.drain]：chunked 也设上限，返回是否已读到结束块 */
+    fun drain(limit: Int): Boolean {
         val sink = ByteArray(8192)
-        while (read(sink, 0, sink.size) > 0) {
-            // 排空即可
+        var provided = 0
+        while (!eof && provided < limit) {
+            val n = read(sink, 0, minOf(sink.size, limit - provided))
+            if (n <= 0) break
+            provided += n
         }
+        return eof
     }
 }

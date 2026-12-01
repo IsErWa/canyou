@@ -1,5 +1,6 @@
 package com.iserwa.canyou.net
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -44,6 +45,9 @@ class HttpResponse internal constructor(
 
     private var reasonOverride: String? = null
     private var framing: Framing? = null
+
+    /** 尚未提交的小实体缓冲；见 [body] 的 2048 字节能说明 */
+    private var smallBody: SmallBody? = null
 
     /** 覆盖状态行原因短语：协议错误时 Go 会写 "400 Bad Request: invalid header name" */
     fun reason(text: String) {
@@ -98,27 +102,110 @@ class HttpResponse internal constructor(
         framing?.stream()?.write(data)
     }
 
-    /** 响应体输出流：声明了长度就按长度对账，未知长度按版本选 chunked 或断连 */
+    /**
+     * 响应体输出流：声明了长度就按长度对账；未声明时**先攒最多 2048 字节**。
+     *
+     * 后一条是 Go `net/http` 的真实行为：`response.w` 的 bufio 大小就是
+     * `bufferBeforeChunkingSize = 2048`，处理器结束时若还没溢出，`chunkWriter` 会把总长度
+     * 当作 `Content-Length` 写回去，只有超过 2048 字节才改走分块。不模拟这一条，
+     * `/api/list`、`/upload` 这类小 JSON 响应会在 PC 端带 `Content-Length`、安卓端却分块（A2-8）。
+     */
     fun body(): OutputStream {
+        smallBody?.let { return it }
+        if (committed) return framing!!.stream()
         val cl = headers["content-length"]
         if (cl != null) {
             val n = cl.toLong() // 声明了却写不出数字是调用方的错，直接抛给 500 路径
             commit(n, false)
             return framing!!.limit(n)
         }
-        val chunked = request.version == "HTTP/1.1" && !noBody(request.method, status)
-        commit(if (chunked) -1 else -2, false)
-        return framing!!.stream()
+        val buffered = SmallBody()
+        smallBody = buffered
+        return buffered
     }
 
     fun write(data: ByteArray) {
         body().write(data)
     }
 
-    /** 写出响应头（若尚未写）并结束成帧 */
+    /**
+     * 对应 `http.Flusher`：立刻提交响应头并把已缓冲的字节刷下线。
+     *
+     * Go 的 `FlushError` 就是「没写过头就先 `WriteHeader(200)`，再逼 chunkWriter 落头」：
+     * 因为此时处理器尚未结束，`Content-Length` 不会被自动推导，未声明长度的响应从这一刻起
+     * 就是分块。zip 的 deflate 模式靠它做到「先弹下载框、再边压边发」（A2-7）。
+     */
+    fun flush() {
+        val pending = smallBody ?: SmallBody().also { smallBody = it }
+        pending.forceFlush()
+    }
+
+    /** 写出响应头（若尚未写）并结束成帧；小实体在这里按实际字节数补 `Content-Length` */
     fun finish() {
-        if (!committed) commit(0, false)
+        val pending = smallBody
+        if (!committed) {
+            if (pending == null) {
+                commit(0, false)
+            } else {
+                val bytes = pending.buffered()
+                // HEAD 无实体时 Go 也不写 Content-Length；有实体才把字节数回填
+                commit(if (request.method == "HEAD" && bytes.isEmpty()) NO_LENGTH else bytes.size.toLong(), false)
+                framing!!.stream().write(bytes)
+            }
+        }
         framing?.end()
+    }
+
+    /**
+     * 攒满 [SMALL_BODY_LIMIT] 就提交响应头并转为分块（与 Go 的 bufio 溢出时机一致）；
+     * 没攒满就把字节留着，由 [finish] 回填 `Content-Length`。
+     */
+    private inner class SmallBody : OutputStream() {
+
+        private val buffer = ByteArrayOutputStream(256)
+        private var spilled: OutputStream? = null
+
+        override fun write(b: Int) {
+            write(byteArrayOf(b.toByte()), 0, 1)
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            if (len == 0) return
+            spilled?.let {
+                it.write(b, off, len)
+                return
+            }
+            if (buffer.size() + len > SMALL_BODY_LIMIT) {
+                commit(-1, false)
+                val sink = framing!!.stream()
+                buffer.writeTo(sink)
+                buffer.reset()
+                spilled = sink
+                sink.write(b, off, len)
+                return
+            }
+            buffer.write(b, off, len)
+        }
+
+        override fun flush() {
+            spilled?.flush()
+        }
+
+        /** 见 [HttpResponse.flush]：有声明长度就按声明提交，否则从分块开始 */
+        fun forceFlush() {
+            spilled?.let {
+                it.flush()
+                return
+            }
+            commit(headers["content-length"]?.toLong() ?: -1L, false)
+            val sink = framing!!.stream()
+            buffer.writeTo(sink)
+            buffer.reset()
+            spilled = sink
+            sink.flush()
+        }
+
+        fun buffered(): ByteArray = buffer.toByteArray()
     }
 
     private fun commit(declared: Long, suppressBody: Boolean) {
@@ -136,7 +223,7 @@ class HttpResponse internal constructor(
         }
         if (declared >= 0 && !statusNoBody) {
             head.append("Content-Length: ").append(declared).append("\r\n")
-        } else if (declared == -1L && !statusNoBody && request.version == "HTTP/1.1") {
+        } else if (declared == -1L && !noBody && request.version == "HTTP/1.1") {
             head.append("Transfer-Encoding: chunked\r\n")
         }
         for ((name, value) in headers) {
@@ -170,6 +257,12 @@ class HttpResponse internal constructor(
     companion object {
         fun noBody(method: String, status: Int): Boolean =
             method == "HEAD" || status < 200 || status == 204 || status == 304
+
+        /** Go `net/http` 的 `bufferBeforeChunkingSize`：攒得下就不分块 */
+        const val SMALL_BODY_LIMIT = 2048
+
+        /** 既不声明长度也不分块：HEAD 且处理器一个字节都没写时 Go 的形态 */
+        private const val NO_LENGTH = -3L
     }
 }
 
