@@ -1,0 +1,14 @@
+# Gradle / Android 构建产物（源文件与 assets 的源都不在这里）
+.gradle/
+build/
+local.properties
+captures/
+
+# IDE
+.idea/
+*.iml
+
+# 产物
+*.apk
+*.aab
+*.jks

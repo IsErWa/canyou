@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 页面自身的深/浅色由内联的 theme-bootstrap.js 决定，这里只给系统窗口一个中性底色，
+         不启用任何 ForceDark（PLAN §6.4 第 2 条）。 -->
+    <style name="Theme.Canyou" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 PC 版窗口标题同源，仅此处可改 -->
+    <string name="app_name">Canyou</string>
+</resources>

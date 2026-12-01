@@ -6,8 +6,9 @@
 
 ## 当前焦点
 
-- 进行中：无。Phase 0 三项探针全部通过（`tools/probe`），下一步 `A1-1`（Gradle/AGP 工程与目录骨架）。
+- 进行中：`A1-1`..`A1-4`。Phase 0 三项探针已全部通过（`tools/probe`），下一步需要 Android SDK 才能验证 `assembleDebug`。
 - 卡点：本机无 Android SDK、无 Gradle、无 kotlinc（实测见 K-8）。`A1-1` 及之后依赖 `assembleDebug` 的任务在装好 SDK 之前无法验证；`A0-*` 已用 JDK 17 的 `javac`/`java` 以纯 JVM 方式跑完。
+  解锁步骤：装 Android Studio（或 cmdline-tools）→ 接受 licenses → 用其中的 Gradle 跑一次 `gradle wrapper --gradle-version 8.7`（生成 `android/gradle/wrapper/gradle-wrapper.jar`，仓库里缺这个二进制）→ `cd android; ./gradlew assembleDebug`。
 - 待用户决定：`AGENTS.md` 是否 cherry-pick 回 `go-pc`（见 K-6）。
 
 分支：`android`（从 `go-pc` HEAD `bcb9279` 切出）。基线提交：见「进度日志」最新一条。
@@ -27,10 +28,10 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A1-1 | Gradle/AGP 工程与目录骨架 | pending | — | `./gradlew assembleDebug` 通过 | — |
-| A1-2 | webui 资产同步任务 | pending | — | 产物内 assets 与 `internal/webui` 源一致 | — |
-| A1-3 | 源码分层包结构 | pending | — | 六包无循环依赖 | — |
-| A1-4 | ZXing core 二维码依赖 | pending | — | 未引入 AndroidX Camera artifact | — |
+| A1-1 | Gradle/AGP 工程与目录骨架 | blocked | 本次提交 | `android/` 骨架已落地（`settings.gradle.kts`、AGP 8.5.2 + Gradle 8.7、`app/` 模块、manifest、res）；`assembleDebug` **未验证**：无 Android SDK 与 Gradle（K-8） | 2026-12-01 |
+| A1-2 | webui 资产同步任务 | in-progress | 本次提交 | `syncWebuiAssets`（Sync）把 `internal/webui/{templates,styles,scripts}` 拷到 `build/generated/webuiAssets/webui/**`，源目录零改动；需构建后比对产物 | 2026-12-01 |
+| A1-3 | 源码分层包结构 | in-progress | 本次提交 | 六包 `app/api/net/ws/zip/store` 已建（包内各有一个真实常量文件）；循环依赖需编译期确认 | 2026-12-01 |
+| A1-4 | ZXing core 二维码依赖 | in-progress | 本次提交 | 只声明 `com.google.zxing:core:3.5.3`，未引入任何 CameraX/AndroidX Camera artifact；依赖树待 `./gradlew :app:dependencies` 核对 | 2026-12-01 |
 
 ### Phase 2 服务端移植
 
@@ -155,6 +156,7 @@
   根因：未安装 Android Studio / Android SDK / Gradle；`~/.jdks` 下有多个 JDK 但默认版本偏低。
   处理：AGP 8.x 需 JDK 17 —— 已确认可用 `~\.jdks\corretto-17.0.10`（另有 `graalvm-jdk-17.0.12`、`order_jdk-17.0.14`、`corretto-21.0.12.1`），构建前显式设 `$env:JAVA_HOME`，不要依赖 PATH。A1+ 必须先装 Android SDK + Gradle；纯 JVM 探针无需 Android SDK。
   影响面：`A1-1`（无法验证）、`A5-*`、CI 镜像选型。
+  补充（2026-12-01）：`~/.gradle/wrapper/dists` 里只有 `gradle-7.1-bin`、`gradle-7.5.1-bin` 两个**未完成下载**（只有 `.part` 文件，没有真正的发行版），因此仍无可用 Gradle；`android/gradle/wrapper/gradle-wrapper.jar` 也是同样原因缺席，需装好 Gradle 后跑一次 `gradle wrapper` 生成。
 
 - **K-9 zip deflate 模式不能要求字节级 parity**
   症状：按「除时间戳外逐字节 diff 为空」验收 deflate 模式，会在不同运行时而失败。
@@ -249,6 +251,8 @@
 ## 进度日志
 
 追加式，倒序。格式：`日期 | 任务 ID | 做了什么 | 验证命令与结果 | 遗留`。
+
+- **2026-12-01 | A1-1..A1-4 | 落地 `android/` Gradle 工程骨架（AGP 8.5.2 + Gradle 8.7 + Kotlin 1.9.24、版本目录 `gradle/libs.versions.toml`）、`app` 模块（manifest / res / proguard / 本地化 .gitignore）、`syncWebuiAssets` 同步任务、六层包 `app/api/net/ws/zip/store`、ZXing `core` 依赖** | **未能验证构建**：`gradle`/`kotlinc`/`adb`/`sdkmanager` 均不存在，`ANDROID_HOME` 为空，`~/.gradle/wrapper/dists` 里只有两个未完成的 `.part`（K-8 补充）；已核对：骨架文件均已写入，源目录 `internal/webui` 零改动 | `A1-1` 记 `blocked`；`A1-2`/`A1-3`/`A1-4` 记 `in-progress`。装好 SDK 后按「当前焦点」的解锁步骤一次跑通（含 `gradle wrapper` 生成 `gradle-wrapper.jar`）
 
 - **2026-12-01 | A0-3 + A0-4 | 新建 `tools/probe/wsclient`（gorilla/websocket v1.5.3 对端，`-dial`/`-serve` + 脚本 DSL）与 `tools/probe/java/WsLite.java`（照抄 gorilla 的帧校验、关闭码、握手校验）、`WsProbe.java`（编排三组用例）；结论归档到本文件 K-10..K-23** | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\probe\run.ps1` → `WS 比对: 102 项通过 / 0 项不一致（9529 ms）`，`PHASE 0: 已接入探针全部通过`，`exit=0`。覆盖：8 组双向互通 + 分片间插 ping（两方向）、13 种握手变体（与 gorilla 逐报文比对；`房间未打开` 为本实现专有分支只做单边断言）、16 例非法帧矩阵（掩码/RSV/opcode/控制帧长度/FIN/孤儿 continuation/close 载荷/64 位长度/读上限） | 无。已知退路：K-21 的 1009 观察只能靠「不发载荷」绕开 RST。
 
