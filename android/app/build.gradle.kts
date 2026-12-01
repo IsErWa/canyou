@@ -1,9 +1,21 @@
 import org.gradle.api.tasks.Sync
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
 }
+
+// ---- A5-1 版本注入 ----
+// scripts/android_version.ps1 归一 PC 的 VER 后写 android/version.properties（不入库）：
+//   versionName=1.0.1 / versionCode=1000001 / releaseVersion=v1.0.1
+// 本地未生成该文件时回退到开发默认值。release 的包名由 CI 用 releaseVersion 重命名。
+val canyouVersionProps = Properties().apply {
+    val f = rootProject.file("version.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val canyouVersionName = canyouVersionProps.getProperty("versionName") ?: "0.1.0"
+val canyouVersionCode = (canyouVersionProps.getProperty("versionCode") ?: "1").toInt()
 
 // ---- 前端资产同步（A1-2） ----
 // internal/webui 是两端唯一共享资产：安卓侧不维护第二份拷贝，构建期拷进 assets/webui/**。
@@ -34,14 +46,36 @@ android {
         // 29 起可以直接用 Environment.isExternalStorageManager()，与 PLAN §6.3 的权限分档一致
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // A5-1：版本号由 scripts/android_version.ps1 归一后写 android/version.properties；
+        // 文件不存在（未做发布构建）时回退到开发默认值，不影响本地 assembleDebug。
+        versionCode = canyouVersionCode
+        versionName = canyouVersionName
+    }
+
+    // A5-3：签名只认环境变量，keystore 不入库（见 PLAN §5 A5-3 与 android/.gitignore）。
+    // 四个变量齐了才注册 release 签名，否则 release 构建保持未签名（CI 之外不会误签）。
+    signingConfigs {
+        val storePath = System.getenv("CANYOU_KEYSTORE")
+        val storePass = System.getenv("CANYOU_KEYSTORE_PASSWORD")
+        val alias = System.getenv("CANYOU_KEY_ALIAS")
+        val keyPass = System.getenv("CANYOU_KEY_PASSWORD")
+        if (!storePath.isNullOrEmpty() && !storePass.isNullOrEmpty() &&
+            !alias.isNullOrEmpty() && !keyPass.isNullOrEmpty()
+        ) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

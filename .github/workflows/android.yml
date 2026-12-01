@@ -1,0 +1,134 @@
+name: Android
+
+# A5-2：只认 `v*-android` 标签（例如 v1.0.1-android），与 PC 的 Release 工作流互不替代。
+# 两级门禁：先跑契约回归（PC 与安卓双端对拍）与 PC 回归守卫，全绿才构建 APK。
+# 注意：PC 的 release.yml 用的是 `v*`，推 `v1.0.1-android` 时它也会被触发 ——
+# 这里不改 release.yml（PLAN §5 A5-2），该冲突记录在 docs/android/STATUS.md（K-50）。
+on:
+  push:
+    tags:
+      - "v*-android"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  contract:
+    name: 契约回归（PC 侧守卫 + 双端对拍）
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # check-pc.ps1 要比对 go-pc 分支，浅克隆拿不到
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Kotlin compiler
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/kotlin.zip \
+            https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q /tmp/kotlin.zip -d /opt
+          echo "/opt/kotlinc/bin" >> "$GITHUB_PATH"
+
+      - name: PC 回归守卫
+        shell: pwsh
+        run: ./scripts/check-pc.ps1
+
+      - name: 契约回归
+        shell: pwsh
+        run: ./scripts/check-contract.ps1
+
+  build-release:
+    name: 构建并发布 APK
+    needs: contract
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          # 仓库里没有 gradle-wrapper.jar（见 STATUS K-8），CI 直接用同版本的 Gradle
+          gradle-version: "8.7"
+
+      - name: 注入版本号
+        shell: pwsh
+        env:
+          # 标签形如 v1.0.1-android：去掉后缀，剩下的交给与 PC 同一套归一规则
+          VER: ${{ github.ref_name }}
+        run: |
+          $env:VER = $env:VER -replace '-android$', ''
+          ./scripts/android_version.ps1
+          Get-Content android/version.properties
+
+      - name: 恢复 keystore
+        shell: pwsh
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if (-not $env:KEYSTORE_B64) { throw "缺少 secrets.ANDROID_KEYSTORE_BASE64" }
+          $path = Join-Path $env:RUNNER_TEMP "canyou-release.jks"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:KEYSTORE_B64))
+          "CANYOU_KEYSTORE=$path" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: assembleRelease
+        working-directory: android
+        env:
+          CANYOU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CANYOU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          CANYOU_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: 校验签名并重命名产物
+        shell: pwsh
+        run: |
+          $props = @{}
+          foreach ($line in Get-Content android/version.properties) {
+            if ($line -match '^([^=]+)=(.*)$') { $props[$Matches[1]] = $Matches[2] }
+          }
+          $release = $props['releaseVersion']
+          if (-not $release) { throw "version.properties 缺 releaseVersion" }
+          $apk = Get-ChildItem android/app/build/outputs/apk/release/*.apk | Select-Object -First 1
+          if (-not $apk) { throw "assembleRelease 没有产出 APK" }
+          $signer = Get-ChildItem "$env:ANDROID_HOME/build-tools" -Directory |
+            Sort-Object Name -Descending | Select-Object -First 1
+          $tool = if ($env:RUNNER_OS -eq 'Windows') { 'apksigner.bat' } else { 'apksigner' }
+          & (Join-Path $signer.FullName $tool) verify --print-certs $apk.FullName
+          if ($LASTEXITCODE -ne 0) { throw "APK 签名校验失败" }
+          $out = Join-Path $PWD "dist/Canyou-android-$release.apk"
+          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $out) | Out-Null
+          Copy-Item $apk.FullName $out
+          "APK_PATH=$out" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "APK_NAME=Canyou-android-$release.apk" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: canyou-android-apk
+          path: ${{ env.APK_PATH }}
+
+      - name: 发布到 GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Canyou Android ${{ github.ref_name }}
+          files: ${{ env.APK_PATH }}
+          generate_release_notes: true

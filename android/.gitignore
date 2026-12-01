@@ -12,3 +12,8 @@ captures/
 *.apk
 *.aab
 *.jks
+*.keystore
+
+# A5-1/A5-3：版本号由 scripts/android_version.ps1 生成，keystore 永远不入库
+version.properties
+keystore/
