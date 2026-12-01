@@ -16,6 +16,7 @@
 #   - .github/workflows/android.yml 首次触发（需推 tag）
 #   - 真机手测与安卓截图（需安卓设备，docs/android/DEVICE-CHECKLIST.md）
 #   - 浏览器矩阵（需手动起 18082 预览 + 19222 CDP，见 STATUS.md A4-3）
+#   - Android 15（API 35）真机上的 edge-to-edge 行为（本机只有 API 34 AVD，见 STATUS.md K-71）
 #
 # 用法： powershell -ExecutionPolicy Bypass -File scripts\check-all.ps1 [-SkipProbe] [-SkipContract] [-SkipAndroid]
 # 退出码：0 = 全部通过，非 0 = 有步骤失败（失败明细在末尾汇总）。
@@ -27,6 +28,25 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# K-72：上一次被中断的门禁会留下孤立的 check-*.ps1 / go test 进程。它们和新一次门禁抢 CPU，
+# 而 check-pc 里有限速用例靠 2 秒窗口判「限速修改后立即生效」——负载一高就假失败。
+# 这里只在入口**告警**，不拦截：本机的 WMI 查询偶发 `Access denied`，而且外层启动命令本身就带
+# `check-all.ps1` 字样（第一版硬拦截就把自己误杀了）。匹配时只认单个步骤脚本名，不算 `check-all`。
+# （CI 只直接跑 check-pc/check-contract，不走本脚本，不受影响。）
+try {
+    $stragglers = @(Get-CimInstance Win32_Process | Where-Object {
+        $_.ProcessId -ne $PID -and $_.CommandLine -and (
+            $_.CommandLine -match 'check-(pc|contract|version|kotlin|android)\.ps1' -or
+            ($_.Name -in @('go.exe', 'test.exe') -and $_.CommandLine -match '(\s|/)test(\s|$)'))
+    })
+    if ($stragglers.Count -gt 0) {
+        $pids = ($stragglers | ForEach-Object { $_.ProcessId }) -join ", "
+        Write-Host ("警告：机器上还有其它门禁/go test 进程（PID " + $pids + "）；时限敏感用例可能假红，建议先清理。")
+    }
+} catch {
+    Write-Host ("跳过并发门禁检查：" + $_.Exception.Message)
+}
 
 $repo = Split-Path -Parent $PSScriptRoot
 $steps = New-Object System.Collections.Generic.List[object]
@@ -60,17 +80,31 @@ foreach ($step in $steps) {
     # 每步开子进程跑：这些脚本都用 exit 表达结果，而 PS 5.1 里 `& script 2>&1 | Set-Content`
     # 遇到 exit 会把管道直接拆掉 —— 日志恰恰在「失败」这条最需要它的分支上不落盘（再把本脚本自己
     # 因读不到日志而抛异常，后面几项干脆不跑了）。Write-Host 走信息流也不会进管道。
-    $proc = Start-Process -FilePath "powershell.exe" -NoNewWindow -Wait -PassThru `
-        -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + $step.Script + '"')) `
-        -RedirectStandardOutput $log -RedirectStandardError $errLog
+    # 不用 Start-Process：① -Wait 的语义是「等该进程及其全部后代」，而 check-android 的 gradlew
+    # 会拉起一个闲置 3 小时的 Gradle daemon，外层会永远停在 [5/6]；② 去掉 -Wait 后本机 PS 5.1 的
+    # $proc.ExitCode 恒为空串（实测 `exit 3` 读回 []），会把成功当失败。所以改用
+    # System.Diagnostics.Process：只等这一个进程，且 ExitCode 可靠（K-70）。
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe")
+    $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $step.Script + '"'
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    # 两个流必须异步读，否则任一管道写满就会卡住子进程
+    $stdout = $proc.StandardOutput.ReadToEndAsync()
+    $stderr = $proc.StandardError.ReadToEndAsync()
+    $proc.WaitForExit()
+    # 统一落 UTF-8：子进程的 Write-Host 走控制台编码（本机 936），直接重定向会得到 GBK 字节
+    Set-Content -Path $log -Value $stdout.Result -Encoding UTF8
+    Set-Content -Path $errLog -Value $stderr.Result -Encoding UTF8
     $code = $proc.ExitCode
-    # 两个流分开重定向（同一个文件会被锁），把 stderr 并回主日志，失败时只看一份就够了
-    if (Test-Path $errLog) {
-        if ((Get-Item $errLog).Length -gt 0) {
-            Get-Content $errLog -Encoding UTF8 | Add-Content -Path $log -Encoding UTF8
-        }
-        Remove-Item $errLog -Force
+    # 两个流分开落盘，把 stderr 并回主日志，失败时只看一份就够了
+    if ((Get-Item $errLog).Length -gt 0) {
+        Get-Content $errLog -Encoding UTF8 | Add-Content -Path $log -Encoding UTF8
     }
+    Remove-Item $errLog -Force
     $seconds = [Math]::Round(((Get-Date) - $stepStart).TotalSeconds, 1)
     if ($code -ne 0) {
         $failed.Add(("{0}（退出码 {1}，{2} 秒，日志 {3}）" -f $step.Name, $code, $seconds, $log))

@@ -40,13 +40,17 @@ val syncWebuiAssets = tasks.register<Sync>("syncWebuiAssets") {
 
 android {
     namespace = "com.iserwa.canyou"
-    compileSdk = 34
+    // K-71：对齐 PLAN §6 的 targetSdk 35。AGP 8.5.2 对 compileSdk 35 只报「未测到 35」的告警，
+    // 构建与产物都不受影响；SDK 侧需要 platforms;android-35（check-android.ps1 会先确认）。
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.iserwa.canyou"
         // 29 起可以直接用 Environment.isExternalStorageManager()，与 PLAN §6.3 的权限分档一致
         minSdk = 29
-        targetSdk = 34
+        // targetSdk 35 会让 Android 15 强制 edge-to-edge，而本机只有 API 34 的 AVD 可验；
+        // 窗口外观由 res/values*/themes.xml 的 windowOptOutEdgeToEdgeEnforcement 显式保持旧行为（K-71）。
+        targetSdk = 35
         // A5-1：版本号由 scripts/android_version.ps1 归一后写 android/version.properties；
         // 文件不存在（未做发布构建）时回退到开发默认值，不影响本地 assembleDebug。
         versionCode = canyouVersionCode

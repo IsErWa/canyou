@@ -32,6 +32,12 @@ open class Activity : Context() {
 
     fun requestPermissions(permissions: Array<String>, requestCode: Int) = Unit
 
+    open fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) = Unit
+
     fun startActivityForResult(intent: Intent, requestCode: Int) = Unit
 
     fun finish() = Unit

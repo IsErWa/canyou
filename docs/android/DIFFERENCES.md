@@ -44,7 +44,7 @@
 | 下载 | 浏览器下载 | 单文件 `<a download>` 交 `DownloadManager`（自动带 `X-Device-ID` 头，store 模式能显示百分比）；打包下载是 `POST /zip` 表单，WebView 无法落盘 POST 响应，改由注入脚本拦 `form.submit()` → `CanyouNative.postDownload` 原生 POST 流式写公共下载目录（K-63）。服务端仍是同一个 `POST /zip`，契约不变 |
 | 上传 | 文件选择框 | `onShowFileChooser` → 系统文件选择器（SAF） |
 | 返回键 | 浏览器后退 | 先关面板（`dialog[open]` / `canyouLayout.close()`），再 `goBack()` |
-| 深色模式 | 跟随浏览器 | 页面自带浅/深/跟随系统；WebView **不**启用 `setForceDark` |
+| 深色模式 | 跟随浏览器 | 页面自带浅/深/跟随系统；WebView **不**启用 `setForceDark`，而是把工作区窗口挂 `android:Theme.DeviceDefault.DayNight`（`Theme.Canyou.Workspace`），让 `prefers-color-scheme` 能拿到系统值（K-65）；控制面板仍固定浅色 |
 
 ## 5. 控制面板
 
@@ -61,6 +61,7 @@
 
 | 维度 | PC | Android |
 | --- | --- | --- |
+| SDK 级别 | 无（Windows 桌面） | `minSdk 29` / `compileSdk 35` / `targetSdk 35`（AGP 8.5.2 对 35 只告警；Android 15 的强制 edge-to-edge 用 `windowOptOutEdgeToEdgeEnforcement` 关闭，见 `STATUS.md` K-71） |
 | 构建 | `build.bat` + `scripts/build.bat` | `gradle :app:assembleRelease`（Gradle 8.7 + AGP 8.5 + JDK 17） |
 | 版本注入 | `scripts/stamp_version.ps1` 写 `versioninfo.json` | `scripts/android_version.ps1` 写 `android/version.properties`（同一套归一规则，11 个样本对拍） |
 | 版本号 | 文件版本四段 + 字符串版本 | `versionName`（= PC 的 `ProductVersion`）+ `versionCode`（`major*1e6 + minor*1e3 + patch`） |

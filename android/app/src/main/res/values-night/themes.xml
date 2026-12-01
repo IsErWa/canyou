@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 values/themes.xml 同名同 parent：night 下重复声明才能覆盖窗口属性 -->
+    <style name="Theme.Canyou.Workspace" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <!-- K-71：values 里那份同名 style 的 edge-to-edge 退出口也得在这里重复一遍，
+             night 下用的是整份 style，不会与 values/themes.xml 的 item 合并。 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

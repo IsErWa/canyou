@@ -47,6 +47,9 @@ object Texts {
 
     const val MSG_NEED_DIR = "请先选择查看目录"
     const val MSG_NEED_STORAGE = "需要「所有文件访问」权限才能浏览共享目录"
+
+    /** 安卓独有：PC 没有通知权限，所以这条不进 `internal/desktop/text.go` 的同字对比 */
+    const val MSG_NOTIFY_OFF = "通知未授权：服务仍会运行，但系统不会显示常驻通知"
     const val MSG_DIR_UNMAPPED = "该目录无法映射到本地路径，请换一个目录"
     const val MSG_COPIED = "已复制"
     const val MSG_SAVED = "已保存"

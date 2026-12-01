@@ -33,7 +33,9 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * 八条桥接逐条落实（对应 PLAN §6.4）：
  * 1. `localStorage` 预置 did —— [onPageStarted] + [onPageFinished] 兜底；
- * 2. 不强制深色 —— 主题给 Light，也不调用任何 force-dark/algorithmic-darkening API；
+ * 2. 不强制深色 —— 不调用任何 force-dark/algorithmic-darkening API；窗口主题挂 `Theme.Canyou.Workspace`
+ *    （`android:Theme.DeviceDefault.DayNight`），WebView 才会把系统的深浅色报给页面里的
+ *    `prefers-color-scheme`，页面自己的「浅色/深色/跟随系统」才三项都能用（K-65）；
  * 3. `<input type="file">` —— 通过 `onShowFileChooser` 走系统的「打开文件」；
  * 4. 下载 —— GET 链接交给系统 DownloadManager（带 `X-Device-ID`）；打包下载是 POST 表单，
  *    WebView 无法落盘 POST 响应，改由 [Bridge] 接管（见 [PostDownload]）；
@@ -116,8 +118,12 @@ class WorkspaceActivity : Activity() {
             super.onPageStarted(view, url, favicon)
             if (view == null || url == null) return
             // identity.js 只在「自己没有合法值」时才落盘，所以必须在它的脚本执行之前写进去；
-            // 打包下载的拦截脚本同理，必须赶在 files.js 调 form.submit() 之前装好
-            view.evaluateJavascript(didScript(setDID = true) + ";" + PostDownload.bridgeScript(), null)
+            // 打包下载的拦截脚本同理，必须赶在 files.js 调 form.submit() 之前装好；
+            // `a.blank` 的点击拦截也要早于用户第一次点 PDF（K-69）
+            view.evaluateJavascript(
+                didScript(setDID = true) + ";" + PostDownload.bridgeScript() + ";" + BrowserLinks.clickScript(),
+                null,
+            )
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {
@@ -219,6 +225,15 @@ class WorkspaceActivity : Activity() {
             val target = PostDownload.targetUrl(origin, action)
             if (target.isEmpty()) return
             downloads.execute { fetchPost(target, body) }
+        }
+
+        /**
+         * 第 5 条：`a.blank`（PDF/HTML/文本）在 WebView 里根本加载不出来，页面把点击交过来。
+         * JS 桥跑在 JavaBridge 线程，没有 Looper，`Toast`/`startActivity` 必须回主线程（K-69）。
+         */
+        @JavascriptInterface
+        fun openExternal(url: String) {
+            runOnUiThread { openExternally(url) }
         }
     }
 

@@ -42,7 +42,7 @@
 | 2.1 | 目录内 ≥ 500 个文件 | 手机浏览器开目录页并下拉 | 列表分页/滚动流畅，首屏 < 2 s；无横向溢出 | 录屏或截图 |  |
 | 2.2 | 打包模式 = store | 勾选多个文件下载 zip | 进度条按 `Content-Length` 显示百分比，末尾一次跳到 100% | 浏览器截图 |  |
 | 2.3 | 打包模式 = deflate | 同上 | 无百分比（长度未知），进度为不确定态，文件可正常解压 | 浏览器截图 |  |
-| 2.4 | 限速四项均设 1 MB/s | 电脑端并发 2 个下载 | 每个连接≈1 MB/s，合计≈2 MB/s；单连接时≈1 MB/s | 电脑侧计时（`curl -o NUL` + 秒表） |  |
+| 2.4 | 单客户端下载 1 MB/s、所有客户端下载 2 MB/s | 同一台电脑并发 2 个下载 | 单连接≈1 MB/s；两个连接共享同一份「单客户端」额度，各≈0.5 MB/s（`peerKey` 只认 IP，与 PC 同源）；合计不超过 2 MB/s | 电脑侧计时（`curl -o NUL` + `%{speed_download}`） |  |
 | 2.5 | 限速设为 0 | 同上 | 不限速，速率贴近链路带宽 | 同上 |  |
 | 2.6 | 上传目录已设 | 电脑上传同名文件两次 | 第二次落盘为 `name(1).ext`；页面 `saved` 显示改名后的名字 | 手机文件管理器 + 页面截图 |  |
 | 2.7 | — | 上传 2 GB+ 单文件 | 页面提示超限，服务不断（连接按约定关闭） | 页面截图 |  |
@@ -53,7 +53,7 @@
 | # | 前置 | 操作 | 判据 | 取证 | 结论 |
 | --- | --- | --- | --- | --- | --- |
 | 3.1 | 两台设备已授权 | 互发消息 | 双方即时可见，`nickname`/头像色一致 | 双机截图 |  |
-| 3.2 | 有历史消息 | 删除本机消息 | 仅本机视角删除，另一台仍可见 | 双机截图 |  |
+| 3.2 | 有历史消息 | 删除自己发的消息；再对别人的消息点「隐藏」 | 删除：主表真删并广播，两台都看不到；隐藏：只写本机 tombstone，另一台仍可见 | 双机截图 |  |
 | 3.3 | 另一台设备发消息 | 本机在文件页 | 未读角标 +1，点进聊天后清零 | 截图 |  |
 | 3.4 | 聊天页打开 | 关闭 Wi-Fi 再打开 | 先提示断开，恢复后自动重连，消息不丢 | `adb logcat -d -s ChatRoom` |  |
 | 3.5 | 设备页 | 修改设备名 | 名称在聊天与设备页同步；超过 32 字被截断 | 截图 |  |
@@ -120,7 +120,7 @@
 
 | 图 | 来源 | 路径 |
 | --- | --- | --- |
-| 控制面板（浅色/深色） | 第 7.2 条 | `docs/images/android-panel-light.png` / `-dark.png` |
+| 控制面板（浅色） | 第 7.2 条 | `docs/images/android-panel-light.png` |
 | 工作区目录页（手机竖屏） | 第 2.1 条 | `docs/images/android-files.png` |
 | 聊天（双机） | 第 3.1 条 | `docs/images/android-chat.png` |
 | 下载记录 | 第 4.8 条 | `docs/images/android-downloads.png` |
@@ -129,7 +129,7 @@
 
 归档前逐张检查：不得出现真实 IP、主机名、`/storage/...` 之外的私有目录、访问密码、真实文件名；必要时用示例文件（`示例文件.txt` 之类）重拍。
 
-> 实现口径：控制面板是原生 Android 视图，主题固定 `Theme.Material.Light.NoActionBar`（`res/values/themes.xml`），不随系统深浅色变化，所以只有浅色一版，不产出 `-dark.png`；WebUI 的深色由 `A4-3` 的浏览器矩阵截图覆盖。门禁页上的版本号显示 `dev`：未盖版本的调试构建与 PC 的 `var Version = "dev"` 同字。
+> 实现口径：控制面板是原生 Android 视图，主题固定 `Theme.Material.Light.NoActionBar`（`res/values/themes.xml`），不随系统深浅色变化，所以只有浅色一版，不产出 `-dark.png`；工作区页面（WebView）跟随系统深浅色，已由 §11 的 7.8 在模拟器实测（窗口主题 `Theme.Canyou.Workspace` = `android:Theme.DeviceDefault.DayNight`，见 K-65），`A4-3` 的浏览器矩阵只覆盖桌面 Chromium。门禁页上的版本号显示 `dev`：未盖版本的调试构建与 PC 的 `var Version = "dev"` 同字。
 
 ## 10. 一键取证命令（脱敏前先本地留存）
 
@@ -163,6 +163,7 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 | K-57 回归 | 停止→启动服务 | 停止后连接被断、按钮变「启动服务」；再启动后 `GET /` 仍 200、`/ws/chat` 回到 `101`，日志无 `already-closed` | 命令输出 |
 | 2.2 / 4.2 / 4.8 | 下载一次 2 个示例文件的 zip 后打开下载记录页并刷新 | 记录 `kind=zip`、`count=2`、`total=372`、状态完成；刷新后仍在（落 SQLite `download_kv`） | `android-downloads.png` |
 | 4.1 / 4.2（记录文案） | 下载记录页对照 4 条记录（单文件 + 3 次打包） | 单文件条 `文件下载 示例文件.txt 22 B 完成`；打包条 `打包下载 Canyou-…zip 2 个文件 · 372 B 完成`，与 `kind`/`count`/`total` 逐字段一致 | `a4-4-downloads-records.png`（过程截图，不入库） |
+| 4.3（预览合并） | 目录页点开同一张 `pic.png` 预览，按返回键关掉后再点一次 | 下载记录只新增 **1** 条 `预览打开 pic.png 预览 · 70 B 完成`（5 分钟合并窗口生效），总记录 6 条 | `a4-4-preview-records.png`（过程截图，不入库） |
 | 2.6 / 2.8 / 7.4（上传） | 面板「上传目录」→ SAF 选 `Download/示例`（系统弹「Allow Canyou to access files in 示例?」）→ 工作区「上传文件」→「选择文件」拉起系统选择器 → 选 `示例文件.txt` →「上传文件」 | 选择器由 `onShowFileChooser` 拉起（桥接第 3 条）；页面提示「上传成功」；服务端落盘 `Download/示例/示例文件(1).txt` 22 B（`uniqueFilePath` 的 `(1)` 递增）；事后已清理测试文件 | `a4-4-upload-{dialog,picked,done}.png`（过程截图，不入库） |
 | 3.1 | 第二端 `ws://127.0.0.1:18080/ws/chat?id=<已授权 did>`（必须自带 `Origin`）发一条消息 | 收到 `welcome → history → ready → presence`，消息在 WebView 端即时显示（`id=1`） | `android-chat.png` |
 | 5.1 | 有密码时用伪造 `X-Device-ID` 请求 `/` | `403`，`34` 字节密码页 | 命令输出 |
@@ -181,9 +182,29 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 | 7.6a（打包下载落盘） | 工作区全选「示例」目录 → 点「下载」（`POST /zip` 表单） | 修复前：WebView 落不了 POST，`DownloadListener` 只拿到 URL，`DownloadManager` 用 GET 重放，`ZipApi` 回 `405 打包下载仅支持 POST`，通知栏「Download unsuccessful」（K-63）。修复后：注入脚本把 `/zip` 表单交给 `CanyouNative.postDownload`，原生 POST 流式落盘 `/sdcard/Download/Canyou-20261202-012515.zip`（372 B、2 条目、`zipfile` 校验 `BAD=None`），通知「已保存到下载目录」 | 命令输出 + 通知 |
 | 7.6b（单文件链接） | 目录页点单个文件（`<a download>`） | 交 `DownloadManager`，自动带 `X-Device-ID`，通知栏可见下载（AOSP 上 `captive_portal_mode=0` 后才把网络判为 `VALIDATED`，否则任务长期 `PENDING`，见 K-64） | 通知 |
 | 7.10（软键盘） | `settings put secure show_ime_with_hard_keyboard 1` 后点聊天输入框 | `dumpsys input_method` 显示 `mInputShown=true`；输入框与发送键都可见、消息区收缩，发消息成功（页面提示「消息已保存并发送」） | `a4-4-keyboard.png`（过程截图，不入库） |
+| 7.1（系统授权弹窗） | ①`pm revoke com.iserwa.canyou android.permission.POST_NOTIFICATIONS` 后重开面板；②`appops set com.iserwa.canyou MANAGE_EXTERNAL_STORAGE deny` 后点「启动服务」 | ①系统弹「Allow Canyou to send you notifications?」，点 DON'T ALLOW 后出提示「通知未授权：服务仍会运行，但系统不会显示常驻通知」（修复前无任何提示，K-66）②提示「需要「所有文件访问」权限才能浏览共享目录」并跳到系统「All files access → Canyou (dev)」页；打开开关、`appops get` 回到 `allow` 后面板「启动服务」正常（`isForeground=true`、通知回来、`GET /` 200 / 141018 B） | `a4-4-perm-notif-{denied,hint}.png`、`a4-4-perm-storage-{0,2,3}.png`（过程截图，不入库） |
+| 7.8（深色跟随） | `sh /data/local/tmp/nightyes.sh`（`cmd uimode night yes`）后重开工作区；再跑 `nightno.sh` 切回 | 深色：`data-theme=dark`、`body` 背景 `rgb(16, 20, 29)`、状态栏图标转白；浅色：`rgb(244, 246, 250)`、状态栏图标转黑。修复前 `uiMode` 已是 `night`，WebView 里 `matchMedia('(prefers-color-scheme: dark)')` 仍是 `false`（K-65：WebView 看的是宿主 Activity 主题） | `a4-4-ws-dark.png` / `a4-4-ws-light.png`（过程截图，不入库） |
+| 2.1（大目录） | `Download/bulk` 写 600 个文件后 `POST /api/list {"path":"/bulk"}` | `200 / 82 526 B`、`items=600`；首屏 1 810 ms（当时 `check-all` 正抢 CPU），热态 749 ms。与 PC 一样整目录一次返回，分页由前端滚动加载 | 命令输出 |
+| 2.3（deflate 打包） | `zip_mode` 置 `deflate` 后 `POST /zip`（2 个文件） | `200`、`Transfer-Encoding: chunked`、**无** `Content-Length`；落盘 zip 272 B 可正常解压（2 条目 `f1.txt`/`f2.txt`） | 命令输出 |
+| 2.4（限速·单连接） | `per_ip_download=1 000 000`、`total_download=2 000 000` 后下 3 MB | `963 526 B/s`（≈0.96 MB/s），限速生效 | 命令输出 |
+| 2.4（限速·并发 2 连接） | 同上，同一主机并发 2 个下载 | 各 `574 539` / `562 420 B/s`，合计≈1.14 MB/s —— 两个连接共享同一份「单客户端」额度（`peerKey` 只认 IP），与 PC `internal/bandwidth/limiter.go` 同源；表 2.4 旧判据「每连接各 1 MB/s」写错了，已修正 | 命令输出 |
+| 2.5（不限速） | 四项限速都设 0 后下同一 3 MB 文件 | `11 539 043 B/s`（≈11.5 MB/s）、0.27 s，与限速值 1 MB/s 时形成对照 | 命令输出 |
+| 3.2a（删除） | 两端 WS（`A`/`B` 各带自己的 did）后，`A` 对自己发的消息发 `{"type":"delete","ids":[id]}` | 广播 `{"type":"deleted","clientId":A,"ids":[4]}`；重连后 `A`、`B` 都看不到 —— 主表真删 | 命令输出 |
+| 3.2b（隐藏） | `B` 对 `A` 的消息发 `{"type":"hide","ids":[id]}` | 只有 `B` 自己收到 `{"type":"hidden",…}`（不广播）；重连后 `A` 仍可见、`B` 看不到 —— 设备级 tombstone | 命令输出 |
+| 3.3（未读角标） | 工作区停在文件页；主机以另一台 did（`bbbb…`）连 `/ws/chat` 发消息，再点「消息」 | 两处 `[data-unread]` 由 `hidden=true` 变 `hidden=false text="4"`，且每条消息 +1（`3→4`）；聊天面板开着时再发一条，角标不再增加；点「消息」后 `hidden=true text="0"`，服务端已读水位线 `welcome.lastRead=8`（= 当时最大消息 id）、`welcome.unread` 缺省 0。DOM 读数走 WebView DevTools（`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`，debug 构建默认开启，K-68） | `s33-badge.png`（过程截图，不入库） |
+| 4.4（中断→aborted） | 限速 1 MB/s 下 3 MB，`curl --max-time 1` 主动断开 | 修复前：`bytes=2 031 616 / total=3 145 728` 却记 `done`（K-67）；修复后：`status=aborted`、`bytes=1 998 848 / total=3 145 728` | 命令输出 |
+| 4.5（进行中不可删） | 下载进行中对该 id 发 `{"action":"delete","ids":[id]}` | 记录仍在且 `status=running`（`active=1`），传输结束后转 `done` | 命令输出 |
+| 4.6（保留条数） | `{"action":"retention","limit":2}` 后连下 3 次 | `retention=2` 回显，记录只剩最新 2 条（`f3.txt` / `f2.txt`） | 命令输出 |
+| 4.7（清空） | 有 `running` 记录时发 `{"action":"clear"}` | 记录清成 0 条（含进行中那条）；传输本身不被中断（`active` 仍在途） | 命令输出 |
+| 6.1（模拟器侧部分） | `svc wifi disable` 4 秒后 `svc wifi enable` | 服务全程保持 `isForeground=true`，Wi-Fi 恢复后 `GET /` 仍 `200 / 141 018 B`；AVD 只有虚拟 NAT、IP 不变，所以「换网段后地址与二维码 3 秒内刷新」仍需真机（见下方 6.x 说明） | 命令输出 |
+| 7.5（新标签页预览 → 外部浏览器） | 目录页点 `示例文档.pdf` 与 `示例/样例二.txt`（`files.js` 生成 `a.blank`，带 `target="_blank"`） | 修复前：点击**完全没反应**——WebView 在默认 `setSupportMultipleWindows(false)` 下把新窗口导航整条丢弃，`shouldOverrideUrlLoading` 根本不触发（K-69）；修复后：一次点击即 `CustomTabsIntent` 拉起外部浏览器（AOSP 镜像的接管方是 `org.chromium.webview_shell/.WebViewBrowserActivity`，真机为 Chrome Custom Tabs），txt 显示正文、pdf 交给浏览器 | `s75-fixed.png` / `s75-pdf-fixed.png`（过程截图，不入库） |
 
-未在模拟器覆盖：系统授权弹窗（7.1）、真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、预览合并（4.3）。这些条目仍需真机执行。
+未在模拟器覆盖：真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、Android 15/16 的强制 edge-to-edge 与 inset 表现（K-71，本机 AVD 只到 API 34）。这些条目仍需真机执行。
+
+- 7.5（Custom Tabs）：点击链路已在模拟器覆盖（`a.blank` → `CustomTabsIntent` → 外部 Activity；AOSP 镜像的接管方是 `org.chromium.webview_shell`，K-69 之前点击无反应）。真机只剩「Chrome Custom Tab 的页签外观/工具栏」这一层观感差异，交互动线由 `BrowserLinks` 注入脚本保证。
+- 3.6（删除设备）：安卓端没有设备管理入口——设备增删只在 PC 桌面面板，WebUI 只展示「在线设备」列表（`chat.js` 的 `renderDevices`）。这一条对安卓不适用，跟 `DIFFERENCES.md` 的「控制面板在原生侧」一致。
 
 - 2.8：App 内 WebView 的上传已实测（见上）。外部手机浏览器（Chrome/厂商浏览器）走的是同一份 `upload.js` + 服务端 `POST /upload`，已由 `check-upload.ps1` 208 行契约与 A4-3 浏览器矩阵覆盖；真机补的是浏览器自身的文件选择器交互。
 - 6.x：AVD 只有虚拟 NAT（`wlan0 10.0.2.16` / `eth0 10.0.2.15`），关 Wi-Fi 后 `wlan0` 消失且 App 仍显示旧地址（PC 侧同样只在「刷新网卡」时重选 `PreferredIPIndex`，属 parity，不是安卓侧缺陷）；真实切换与热点要真机。
-- 7.1：模拟器 `install -g` 预授权，弹窗拒绝路径（`Permissions` 的分档提示）只能靠真机的首次启动复现。
+- 7.1：模拟器的 `install -g` 只是预授权，把授权回收后再打开就能复现弹窗（见上表）；厂商 ROM 的额外拦截弹窗（安装未知应用/后台限制）仍需真机。
+- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观；**这条只在 API 35+ 真机上看得到效果**，本机无对应设备，且该开关从 Android 16 起失效（届时必须改成真正的 `WindowInsets` 布局）。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。

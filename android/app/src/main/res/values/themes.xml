@@ -2,5 +2,21 @@
 <resources>
     <!-- 页面自身的深/浅色由内联的 theme-bootstrap.js 决定，这里只给系统窗口一个中性底色，
          不启用任何 ForceDark（PLAN §6.4 第 2 条）。 -->
-    <style name="Theme.Canyou" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Canyou" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- K-71：targetSdk 35 起 Android 15 会强制 edge-to-edge（状态栏透明、内容顶到屏幕边缘）。
+             本机 AVD 只到 API 34，无法验证 inset 布局，所以先显式退出强制模式，保持与实测一致的外观。
+             注意：该开关从 Android 16（API 36）起失效，届时必须改成真正的 WindowInsets 处理。 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+
+    <!-- A3-4 第 2 条：WebView 看到的是宿主 Activity 的主题，不是 uiMode。
+         工作区自己不带原生控件，改用 DayNight 让页面里的「跟随系统」真的能拿到深色。 -->
+    <style name="Theme.Canyou.Workspace" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- K-71：与 Theme.Canyou 同理；values-night/themes.xml 是同名 style 的另一份资源，
+             深色下也必须重复声明，否则深色系统里会丢掉这个开关。 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
 </resources>

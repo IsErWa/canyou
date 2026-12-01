@@ -26,9 +26,11 @@ import com.iserwa.canyou.store.MemoryDeviceStore
 import com.iserwa.canyou.store.MemoryDownloadDb
 import com.iserwa.canyou.store.MemoryMessageStore
 import com.iserwa.canyou.store.DownloadStore
+import com.iserwa.canyou.store.DownloadRecord
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -66,10 +68,11 @@ fun main(args: Array<String>) {
     check("favicon 夹具存在", favicon.isFile, favicon.path)
 
     val devices = MemoryDeviceStore()
+    val downloads = DownloadStore(MemoryDownloadDb())
     val controller = ServerController(
         configFile = File(root, "config/config.json"),
         tempDir = cache,
-        downloads = DownloadStore(MemoryDownloadDb()),
+        downloads = downloads,
         devices = devices,
         messages = MemoryMessageStore(devices = devices),
         assets = DirectoryAssets(File("internal/webui")),
@@ -120,6 +123,35 @@ fun main(args: Array<String>) {
     response = postForm("http://127.0.0.1:${controller.port()}/zip?did=$DID", "paths=a.txt&base=")
     val declared = response.headers().firstValue("content-length").orElse("-1").toLongOrNull() ?: -1
     check("store 长度等于实体", response.statusCode() == 200 && declared == response.body().size.toLong(), "$declared vs ${response.body().size}")
+
+    // ---- 中断下载记为 aborted（K-67）----
+    // 客户端中途断开时写响应会失败，标志必须在 `serveFile` 的 finally 收尾之前
+    // 落到 request 上，否则记录会以 done 收尾（模拟器上复现：bytes=2 031 616 / total=3 145 728 却是 done）
+    val big = File(view, "big.bin").apply { writeBytes(ByteArray(4 * 1024 * 1024)) }
+    check("写中断用例夹具", big.length() == 4L * 1024 * 1024, big.length().toString())
+    check("限速到 1 MB/s（留出中断窗口）",
+        controller.save(protected.copy(bandwidth = BandwidthLimits(0, 1_000_000, 0, 2_000_000))) == null)
+    run {
+        val socket = Socket("127.0.0.1", controller.port())
+        socket.setSoLinger(true, 0) // 关闭时直接发 RST，不排空缓冲
+        socket.getOutputStream().write(
+            "GET /big.bin?cy=download&did=$DID HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+                .toByteArray(StandardCharsets.ISO_8859_1),
+        )
+        socket.getOutputStream().flush()
+        socket.getInputStream().read(ByteArray(8192))
+        socket.close() // 不复用连接，直接断，等价于用户取消下载
+    }
+    var interrupted: DownloadRecord? = null
+    for (attempt in 0 until 60) {
+        Thread.sleep(200)
+        interrupted = downloads.load(DID, 0).firstOrNull { it.name == "big.bin" && it.status != "running" }
+        if (interrupted != null) break
+    }
+    check("中断的下载记为 aborted",
+        interrupted?.status == "aborted" && interrupted.bytes < interrupted.total,
+        "status=" + interrupted?.status + " bytes=" + interrupted?.bytes + "/" + interrupted?.total)
+    check("中断后限速复位", controller.save(protected.copy(bandwidth = BandwidthLimits.defaults())) == null)
 
     // ---- 限速校验与热更新 ----
     check("非法限速不落盘", controller.save(protected.copy(bandwidth = BandwidthLimits(-1, 0, 0, 0))) != null)

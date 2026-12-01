@@ -45,6 +45,7 @@
         <!-- 与系统浏览器等价的内置浏览器：固定打开本机服务，不需要（也不应该）被外部拉起 -->
         <activity
             android:name=".app.WorkspaceActivity"
+            android:theme="@style/Theme.Canyou.Workspace"
             android:exported="false"
             android:launchMode="singleTop" />
 

@@ -76,7 +76,7 @@
 
 | ID | 任务 | 产出 | 验收 |
 | --- | --- | --- | --- |
-| A1-1 | Gradle/AGP 工程与目录骨架 | `android/` 可编译空壳 | `./gradlew assembleDebug` 通过 |
+| A1-1 | Gradle/AGP 工程与目录骨架 | `android/` 可编译空壳；`minSdk 29` / `compileSdk 35` / `targetSdk 35`（Spec Phase 1） | `./gradlew assembleDebug` 通过，`aapt dump badging` 的 `targetSdkVersion` 为 35 |
 | A1-2 | webui 资产同步任务 | Gradle task 拷 `templates/styles/scripts` → assets | 产物内文件与源一致，源目录零改动 |
 | A1-3 | 源码分层包结构 | `net/zip/ws/store/api/app` 六包 | 包内无循环依赖 |
 | A1-4 | 二维码依赖 | ZXing `core`（纯 Java，约 0.5 MB） | 不引入 AndroidX Camera 相关 artifact |

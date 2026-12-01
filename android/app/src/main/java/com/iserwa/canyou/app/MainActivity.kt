@@ -567,6 +567,22 @@ class MainActivity : Activity() {
         requestPermissions(plan.runtime.toTypedArray(), REQ_NOTIFICATIONS)
     }
 
+    /**
+     * A3-2：通知被拒也要给一句可读提示 —— 服务照样起得来（前台服务不依赖通知授权），
+     * 但通知栏里看不到常驻通知，用户会以为服务没跑（模拟器实测 7.1）。
+     */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_NOTIFICATIONS) return
+        if (grantResults.isNotEmpty() && grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            toast(Texts.MSG_NOTIFY_OFF)
+        }
+    }
+
     private fun toast(text: String) {
         if (text.isEmpty()) return
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

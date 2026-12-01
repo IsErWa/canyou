@@ -18,11 +18,33 @@ import java.util.TreeMap
  *   - 未知长度在 HTTP/1.1 上用 chunked，在 1.0 上只能靠断连收尾。
  */
 class HttpResponse internal constructor(
-    private val out: OutputStream,
+    sink: OutputStream,
     private val request: HttpRequest,
     internal val rawInput: InputStream,
     internal val socket: Socket,
 ) {
+
+    /**
+     * 写响应失败说明对端已经走了 —— 对应 Go 的 `request.Context().Err() != nil`。
+     * 标志必须在 [HttpServer] 的 catch 之前就落到 request 上：`serveFile` 的
+     * `finally` 里 `tracker.complete(...)` 读的就是它（K-67：否则中断的下载被记成 done）。
+     */
+    private val out: OutputStream = object : OutputStream() {
+        override fun write(b: Int) = guard { sink.write(b) }
+
+        override fun write(b: ByteArray, off: Int, len: Int) = guard { sink.write(b, off, len) }
+
+        override fun flush() = guard { sink.flush() }
+
+        private inline fun guard(block: () -> Unit) {
+            try {
+                block()
+            } catch (e: IOException) {
+                request.aborted = true
+                throw e
+            }
+        }
+    }
 
     private val headers = TreeMap<String, String>()
 

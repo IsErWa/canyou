@@ -86,7 +86,8 @@ if (-not $sdk) {
     if (Test-Path $default) { $sdk = $default }
 }
 if (-not $sdk -or -not (Test-Path $sdk)) { Skip "找不到 Android SDK（local.properties 的 sdk.dir / ANDROID_HOME / %LOCALAPPDATA%\Android\Sdk）" }
-if (-not (Test-Path (Join-Path $sdk "platforms\android-34"))) { Skip ("Android SDK 里没有 platforms;android-34：" + $sdk) }
+# K-71：compileSdk 升到 35 后平台包也必须跟着换，否则 Gradle 会在配置阶段报「failed to find target with hash string android-35」
+if (-not (Test-Path (Join-Path $sdk "platforms\android-35"))) { Skip ("Android SDK 里没有 platforms;android-35（compileSdk 35 需要，sdkmanager platforms;android-35）：" + $sdk) }
 Write-Host ("SDK: " + $sdk)
 
 # ---- 4. 构建 ----

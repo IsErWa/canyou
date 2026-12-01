@@ -112,9 +112,15 @@ $versionsText = Get-Content (Join-Path $repo "android\gradle\libs.versions.toml"
 Assert-Wired "构建：androidx-browser 版本条目" ($versionsText.Contains("androidx-browser"))
 $themeText = Get-Content (Join-Path $repo "android\app\src\main\res\values\themes.xml") -Raw
 Assert-Wired "主题：Light（不跟随系统深色自动反色）" ($themeText.Contains("Theme.Material.Light.NoActionBar"))
+$mainText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\MainActivity.kt") -Raw
+$textsText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\Texts.kt") -Raw
+Assert-Wired "权限：通知被拒有可读提示" ($mainText.Contains("onRequestPermissionsResult") -and $mainText.Contains("MSG_NOTIFY_OFF") -and $textsText.Contains("MSG_NOTIFY_OFF"))
 $workspaceText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\WorkspaceActivity.kt") -Raw
 Assert-Wired "桥接 1/7：did 注入 localStorage" ($workspaceText.Contains("localStorage.setItem"))
 Assert-Wired "桥接 2：没有 force-dark 调用" (-not $workspaceText.Contains("setForceDark"))
+$nightThemeText = Get-Content (Join-Path $repo "android\app\src\main\res\values-night\themes.xml") -Raw
+Assert-Wired "桥接 2：工作区窗口主题 DayNight（K-65）" ($manifestText.Contains('@style/Theme.Canyou.Workspace') -and $themeText.Contains("Theme.DeviceDefault.DayNight"))
+Assert-Wired "桥接 2：深浅色状态栏图标各一份" ($themeText.Contains("windowLightStatusBar") -and $nightThemeText.Contains("windowLightStatusBar"))
 Assert-Wired "桥接 3：文件选择" ($workspaceText.Contains("onShowFileChooser"))
 Assert-Wired "桥接 4：下载接管" ($workspaceText.Contains("setDownloadListener") -and $workspaceText.Contains("X-Device-ID"))
 $postText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\PostDownload.kt") -Raw
@@ -122,6 +128,8 @@ Assert-Wired "桥接 4：打包下载（POST）改走原生" ($workspaceText.Con
 Assert-Wired "桥接 4：原生只接 /zip" ($postText.Contains('pathOnly != "/zip"'))
 Assert-Wired "桥接 4：拦截脚本装在 form.submit 上" ($postText.Contains("HTMLFormElement.prototype.submit"))
 Assert-Wired "桥接 5：Custom Tabs" ($workspaceText.Contains("CustomTabsIntent"))
+$linksText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\BrowserLinks.kt") -Raw
+Assert-Wired "桥接 5：a.blank 点击转原生（target=_blank 会被 WebView 丢弃，K-69）" ($workspaceText.Contains("BrowserLinks.clickScript()") -and $workspaceText.Contains("fun openExternal") -and $linksText.Contains("classList.contains('blank')") -and $linksText.Contains("preventDefault") -and $linksText.Contains("CanyouNative.openExternal"))
 Assert-Wired "桥接 6：返回键先关面板" ($workspaceText.Contains("onBackPressed") -and $workspaceText.Contains("canyouLayout.close"))
 Assert-Wired "桥接 8：固定本机地址" ($workspaceText.Contains("127.0.0.1"))
 if ($wiringFailures -ne 0) {

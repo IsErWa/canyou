@@ -25,7 +25,7 @@ object Permissions {
         val runtime: List<String>,
         /** 30+：必须去系统设置里打开「所有文件访问」 */
         val needsAllFiles: Boolean,
-        /** 29：退回读外部存储（写权限在 targetSdk 34 下不再授予，不申请） */
+        /** 29：退回读外部存储（写权限从 targetSdk 30 起就不再授予，所以一律不申请，K-71 后依然如此） */
         val legacyRead: Boolean,
     )
 
