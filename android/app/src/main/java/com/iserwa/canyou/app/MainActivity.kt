@@ -261,14 +261,17 @@ class MainActivity : Activity() {
         dirText.text = directory.ifEmpty { Texts.HINT_NO_DIR }
         uploadText.text = uploadDirectory.ifEmpty { Texts.HINT_NO_DIR }
         suppressPortWatcher = true
-        portEdit.text = config.port
+        // EditText 的 getText() 返回 Editable（覆盖了 TextView 的 CharSequence），Kotlin 合成的
+        // `text` 属性因此要求 Editable —— 直接 setText 更不容易踩坑。写成 Int 会被当成资源 id
+        // 走 setText(resid) 重载，运行时抛 NotFoundException，所以这里显式 toString()。
+        portEdit.setText(config.port.toString())
         suppressPortWatcher = false
-        passEdit.text = config.password
+        passEdit.setText(config.password)
         passEdit.hint = if (config.passwordHash.isEmpty()) Texts.HINT_PASS_OFF else Texts.HINT_PASS_ON
-        perIpUpEdit.text = formatBandwidthRate(config.bandwidth.perIpUpload)
-        perIpDownEdit.text = formatBandwidthRate(config.bandwidth.perIpDownload)
-        totalUpEdit.text = formatBandwidthRate(config.bandwidth.totalUpload)
-        totalDownEdit.text = formatBandwidthRate(config.bandwidth.totalDownload)
+        perIpUpEdit.setText(formatBandwidthRate(config.bandwidth.perIpUpload))
+        perIpDownEdit.setText(formatBandwidthRate(config.bandwidth.perIpDownload))
+        totalUpEdit.setText(formatBandwidthRate(config.bandwidth.totalUpload))
+        totalDownEdit.setText(formatBandwidthRate(config.bandwidth.totalDownload))
         zipButton.text = if (zipMode == ZIP_MODE_DEFLATE) Texts.BUTTON_ZIP_DEFLATE else Texts.BUTTON_ZIP_STORE
         refreshQr()
     }
