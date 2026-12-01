@@ -73,26 +73,26 @@
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A4-1 | 录制 `contract/` fixtures | done | 本提交 | `scripts\record-contract.ps1`：9 个用例集（list/zipdl/upload/downloads/gate/chat/config/webui/zip）→ `contract/<case>/{cases,oracle}.txt` + 26 份 HTML + `manifest.json`，共 43 个文件；PC 业务代码零改动（`git diff go-pc` 为空）。重录两次逐字节一致（`漂移检查通过：43 个文件逐字节一致，参考 zip 摘要一致`） | 2026-12-01 |
-| A4-2 | 双端 diff 回归 | done | 本提交 | `scripts\check-contract.ps1 -ParityOnly` → `== 契约回归通过 ==`：8 个契约对拍逐个 `Kotlin 与契约一致`（list 134 / zipdl 290 / upload 208 / downloads 328 / gate 348 / chat 346 / config 140 / webui 52 行 + 26 HTML），4 个回归脚本 `通过`（zip/sql/server/app）。差异归一化口径见 K-31（权限位）、K-34（OS 错误文本）、K-37（时间戳） | 2026-12-01 |
-| A4-3 | 浏览器矩阵 | done | 本提交 | headless Chromium 19222 + 门禁预览 18082：Edge 158 `--- PASS: TestResponsiveBrowser (52.67s)`、Chrome 158 `--- PASS: TestResponsiveBrowser (52.29s)`；覆盖 1440×900/1100×800/1024×768/768×1024/390×844/360×640/844×390、深浅色、面板平级导航、上传反馈、媒体释放、断线重连，截图落 `dist/screenshots`。Safari/iOS 无设备，随 A4-4 未覆盖 | 2026-12-01 |
+| A4-1 | 录制 `contract/` fixtures | done | `01e2669` | `scripts\record-contract.ps1`：9 个用例集（list/zipdl/upload/downloads/gate/chat/config/webui/zip）→ `contract/<case>/{cases,oracle}.txt` + 26 份 HTML + `manifest.json`，共 43 个文件；PC 业务代码零改动（`git diff go-pc` 为空）。重录两次逐字节一致（`漂移检查通过：43 个文件逐字节一致，参考 zip 摘要一致`） | 2026-12-01 |
+| A4-2 | 双端 diff 回归 | done | `01e2669` | `scripts\check-contract.ps1 -ParityOnly` → `== 契约回归通过 ==`：8 个契约对拍逐个 `Kotlin 与契约一致`（list 134 / zipdl 290 / upload 208 / downloads 328 / gate 348 / chat 346 / config 140 / webui 52 行 + 26 HTML），4 个回归脚本 `通过`（zip/sql/server/app）。差异归一化口径见 K-31（权限位）、K-34（OS 错误文本）、K-37（时间戳） | 2026-12-01 |
+| A4-3 | 浏览器矩阵 | done | `ae075d7` | headless Chromium 19222 + 门禁预览 18082：Edge 158 `--- PASS: TestResponsiveBrowser (52.67s)`、Chrome 158 `--- PASS: TestResponsiveBrowser (52.29s)`；覆盖 1440×900/1100×800/1024×768/768×1024/390×844/360×640/844×390、深浅色、面板平级导航、上传反馈、媒体释放、断线重连，截图落 `dist/screenshots`。Safari/iOS 无设备，随 A4-4 未覆盖 | 2026-12-01 |
 | A4-4 | 真机手测清单 | blocked | — | PLAN §6.5 全表未执行：本机无安卓设备、无 SDK（K-8），`adb` 不可用；清单已固化为 PLAN §6.5（大目录/zip 进度/限速/上传去重/聊天/下载记录/门禁/息屏 10 分钟/换 Wi-Fi 后 IP 与二维码） | 2026-12-01 |
-| A4-5 | PC 侧回归守卫 | done | 本提交 | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿，且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
+| A4-5 | PC 侧回归守卫 | done | `83e5717` | `scripts\check-pc.ps1`：`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全绿，且 `git diff go-pc -- internal cmd tests go.mod go.sum` 为空（抽取 fixtures 没碰 PC 业务路径） | 2026-12-01 |
 
 ### Phase 5 构建与发布
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A5-1 | `assembleRelease` 与版本注入 | in-progress | 本提交 | 版本归一已对拍：`scripts\check-version.ps1` → `版本对拍通过：11 个样本`（label↔`versionName`、`VERFILE`↔`releaseVersion`、`versionCode` 单调 `1000001 < 1000002 < 1001000 < 2000000`），非法样本两端一致拒绝，`versioninfo.json` sha256 不变。`app/build.gradle.kts` 从 `version.properties` 注入 versionName/versionCode、`minSdk 29` + 无 ABI 过滤（单 APK）。**`assembleRelease` 未验证**：本机无 Gradle/SDK（K-8） | 2026-12-01 |
-| A5-2 | `.github/workflows/android.yml` | in-progress | 本提交 | 工作流已落地：tag `v*-android` + `workflow_dispatch`；`contract` job 先跑 `check-pc.ps1` + `check-contract.ps1` 才允许构建；`build-release` 用 JDK 17 + Gradle 8.7 + `apksigner` 校验并改名 `dist/Canyou-android-<releaseVersion>.apk`，再 `gh release` 上传。**从未触发过**：需推 tag 才能证明出包（K-50 记录了与 PC `release.yml` 的 `v*` 重叠） | 2026-12-01 |
-| A5-3 | keystore 与签名 | done | 本提交 | 只认 `CANYOU_KEYSTORE`/`CANYOU_KEYSTORE_PASSWORD`/`CANYOU_KEY_ALIAS`/`CANYOU_KEY_PASSWORD` 四者齐全才注册 release `signingConfig`（缺一即退回未签名构建，不静默用调试签名）；`android/.gitignore` 忽略 `*.keystore`/`keystore/`/`version.properties`，`git status` 确认库内无密钥材料 | 2026-12-01 |
+| A5-1 | `assembleRelease` 与版本注入 | in-progress | `4ee4483` | 版本归一已对拍：`scripts\check-version.ps1` → `版本对拍通过：11 个样本`（label↔`versionName`、`VERFILE`↔`releaseVersion`、`versionCode` 单调 `1000001 < 1000002 < 1001000 < 2000000`），非法样本两端一致拒绝，`versioninfo.json` sha256 不变。`app/build.gradle.kts` 从 `version.properties` 注入 versionName/versionCode、`minSdk 29` + 无 ABI 过滤（单 APK）。**`assembleRelease` 未验证**：本机无 Gradle/SDK（K-8） | 2026-12-01 |
+| A5-2 | `.github/workflows/android.yml` | in-progress | `4ee4483` | 工作流已落地：tag `v*-android` + `workflow_dispatch`；`contract` job 先跑 `check-pc.ps1` + `check-contract.ps1` 才允许构建；`build-release` 用 JDK 17 + Gradle 8.7 + `apksigner` 校验并改名 `dist/Canyou-android-<releaseVersion>.apk`，再 `gh release` 上传。**从未触发过**：需推 tag 才能证明出包（K-50 记录了与 PC `release.yml` 的 `v*` 重叠） | 2026-12-01 |
+| A5-3 | keystore 与签名 | done | `4ee4483` | 只认 `CANYOU_KEYSTORE`/`CANYOU_KEYSTORE_PASSWORD`/`CANYOU_KEY_ALIAS`/`CANYOU_KEY_PASSWORD` 四者齐全才注册 release `signingConfig`（缺一即退回未签名构建，不静默用调试签名）；`android/.gitignore` 忽略 `*.keystore`/`keystore/`/`version.properties`，`git status` 确认库内无密钥材料 | 2026-12-01 |
 
 ### Phase 6 文档
 
 | ID | 任务 | 状态 | 提交 | 验证方式 | 最后更新 |
 | --- | --- | --- | --- | --- | --- |
-| A6-1 | 两个 README 同步 | done | 本提交 | `README.md` / `README.en.md` 同步新增「安卓客户端 / Android App」小节（独立 Kotlin 内核、一份前端、前台服务、权限、构建命令、tag `v*-android`、产物名、四个签名变量），系统要求、技术栈、项目结构三处一一对应 | 2026-12-01 |
-| A6-2 | 平台差异清单 | done | 本提交 | `docs/android/DIFFERENCES.md` 7 节（内核与依赖、存储路径、权限与后台、浏览器行为、控制面板、构建发布、明确不允许的差异）；逐条标注「允许的差异」与「算 bug」，含 K-32（`\` 分隔符）、K-34（OS 错误文本）、K-46（网卡名） | 2026-12-01 |
+| A6-1 | 两个 README 同步 | done | `ae075d7` | `README.md` / `README.en.md` 同步新增「安卓客户端 / Android App」小节（独立 Kotlin 内核、一份前端、前台服务、权限、构建命令、tag `v*-android`、产物名、四个签名变量），系统要求、技术栈、项目结构三处一一对应 | 2026-12-01 |
+| A6-2 | 平台差异清单 | done | `ae075d7` | `docs/android/DIFFERENCES.md` 7 节（内核与依赖、存储路径、权限与后台、浏览器行为、控制面板、构建发布、明确不允许的差异）；逐条标注「允许的差异」与「算 bug」，含 K-32（`\` 分隔符）、K-34（OS 错误文本）、K-46（网卡名） | 2026-12-01 |
 | A6-3 | 安卓截图 | blocked | — | 需真机/模拟器出图；本机无设备（同 A4-4），`adb` 与 `scrcpy` 均不可用。现有 `dist/screenshots` 是 PC 侧浏览器矩阵产物，不能冒充安卓截图 | 2026-12-01 |
 
 ## 已确认决策
