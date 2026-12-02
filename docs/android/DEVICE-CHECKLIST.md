@@ -207,4 +207,4 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - 2.8：App 内 WebView 的上传已实测（见上）。外部手机浏览器（Chrome/厂商浏览器）走的是同一份 `upload.js` + 服务端 `POST /upload`，已由 `check-upload.ps1` 208 行契约与 A4-3 浏览器矩阵覆盖；真机补的是浏览器自身的文件选择器交互。
 - 6.x：AVD 只有虚拟 NAT（`wlan0 10.0.2.16` / `eth0 10.0.2.15`），关 Wi-Fi 后 `wlan0` 消失且 App 仍显示旧地址（PC 侧同样只在「刷新网卡」时重选 `PreferredIPIndex`，属 parity，不是安卓侧缺陷）；真实切换与热点要真机。
 - 7.1：模拟器的 `install -g` 只是预授权，把授权回收后再打开就能复现弹窗（见上表）；厂商 ROM 的额外拦截弹窗（安装未知应用/后台限制）仍需真机。
-- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观；**这条只在 API 35+ 真机上看得到效果**，本机无对应设备，且该开关从 Android 16 起失效（届时必须改成真正的 `WindowInsets` 布局）。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。
+- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观；**这条只在 API 35+ 真机上看得到效果**，本机无对应设备（API 35 模拟器也试过：镜像的 data 分区固定 6 GiB、按 1.2 倍预分配，要求 7.37 GB 空闲，本机不够，见 `STATUS.md` K-71），且该开关从 Android 16 起失效（届时必须改成真正的 `WindowInsets` 布局）。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。
