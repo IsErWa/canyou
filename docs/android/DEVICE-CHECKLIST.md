@@ -20,7 +20,8 @@
 | 序号 | 机型 | Android 版本 | 屏幕 | 执行人 | 日期 |
 | --- | --- | --- | --- | --- | --- |
 | ① | Android Emulator `canyou34`（`pixel_5`，AOSP `android-34` default x86_64，emulator 37.3.10 / WHPX） | Android 14（API 34） | 1080×2340 | Agent（自动续跑） | 2026-12-01 |
-| ② |  |  |  |  |  |
+| ② | Android Emulator `canyou35`（`pixel_5`，AOSP `android-35` default x86_64，emulator 37.3.10 / WHPX） | Android 15（API 35） | 1080×2340（dpr 2.75） | Agent | 2026-12-03 |
+| ③ |  |  |  |  |  |
 
 > ① 是模拟器，只能证明「应用逻辑 + 平台接线」，不能代替真机的休眠、厂商电源管理、真实网卡与系统授权弹窗；它跑通的子集单列在 §11。
 
@@ -146,7 +147,7 @@ adb exec-out screencap -p > tools\probe\out\device-shot.png
 
 ## 11. 模拟器实测记录（非真机）
 
-环境：AVD `canyou34`（`pixel_5` / AOSP `android-34` default x86_64 / emulator 37.3.10 / WHPX / `-no-window -gpu swiftshader_indirect`），设备侧 `10.0.2.16` 是 AOSP 虚拟 NAT 段，主机侧走 `adb forward tcp:18080 tcp:8080`。登机命令：
+环境：AVD `canyou34`（`pixel_5` / AOSP `android-34` default x86_64 / emulator 37.3.10 / WHPX / `-no-window -gpu swiftshader_indirect`），设备侧 `10.0.2.16` 是 AOSP 虚拟 NAT 段，主机侧走 `adb forward tcp:18080 tcp:8080`。2026-12-03 追加 AVD `canyou35`（同配置，AOSP `android-35` default x86_64，首次启动占用 userdata 约 7.4 GB），专门补 K-71 的 `targetSdk 35` 窗口行为；下表标注「API 35」的条目出自该机，其余出自 `canyou34`。登机命令：
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
@@ -198,8 +199,13 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 | 4.7（清空） | 有 `running` 记录时发 `{"action":"clear"}` | 记录清成 0 条（含进行中那条）；传输本身不被中断（`active` 仍在途） | 命令输出 |
 | 6.1（模拟器侧部分） | `svc wifi disable` 4 秒后 `svc wifi enable` | 服务全程保持 `isForeground=true`，Wi-Fi 恢复后 `GET /` 仍 `200 / 141 018 B`；AVD 只有虚拟 NAT、IP 不变，所以「换网段后地址与二维码 3 秒内刷新」仍需真机（见下方 6.x 说明） | 命令输出 |
 | 7.5（新标签页预览 → 外部浏览器） | 目录页点 `示例文档.pdf` 与 `示例/样例二.txt`（`files.js` 生成 `a.blank`，带 `target="_blank"`） | 修复前：点击**完全没反应**——WebView 在默认 `setSupportMultipleWindows(false)` 下把新窗口导航整条丢弃，`shouldOverrideUrlLoading` 根本不触发（K-69）；修复后：一次点击即 `CustomTabsIntent` 拉起外部浏览器（AOSP 镜像的接管方是 `org.chromium.webview_shell/.WebViewBrowserActivity`，真机为 Chrome Custom Tabs），txt 显示正文、pdf 交给浏览器 | `s75-fixed.png` / `s75-pdf-fixed.png`（过程截图，不入库） |
+| 1.1 / 1.2（API 35） | 面板「启动服务」后 `dumpsys activity services com.iserwa.canyou`，再 `GET /` | `ShareService isForeground=true foregroundId=1 types=0x40000000`，通知渠道 `canyou.share`；`GET /` `200 / 132 821 B`、`Transfer-Encoding: chunked`、`Cache-Control: no-store`，内联资产完整（1 个 `<style>`、8 个 `<script>`） | 命令输出 |
+| 2.1 / 7.6a（API 35） | `POST /api/list {"path":"/"}`；单文件下载；`POST /zip` 两个示例文件 | 列表 `200`；单文件 `200 / 12 B`；zip store `200`（ASCII 名 146 B、中文名 176 B，后者解压校验条目 12 B） | 命令输出 |
+| K-71（API 35 视口） | 工作区经面板「浏览器打开」拉起后，用 WebView DevTools（`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`）读 `Runtime.evaluate` | `innerHeight=754` dp = `2340/2.75=851.6` − 状态栏 49.5 − 导航栏 48；`env(safe-area-inset-top)=0`；`windowOptOutEdgeToEdgeEnforcement=true` 生效，WebView 未被系统栏覆盖、面板标题不被遮住 | 命令输出 + `api35-panel.png` / `api35-workspace.png` |
+| 7.8（API 35 深色） | `cmd uimode night yes` 后重开工作区；再切回 | 深色 `data-theme=dark`、`body` 背景 `rgb(16, 20, 29)`；浅色 `rgb(244, 246, 250)`，与 API 34 一致 | `api35-workspace-dark.png` |
+| 备注（API 35 `am start`） | `adb shell am start -n …WorkspaceActivity -e url …` | API 35 抛 `SecurityException: Permission Denial: … not exported from uid`（`WorkspaceActivity` 是 `exported=false`，shell uid 2000 无权）；改用面板「浏览器打开」按钮（App 自身 context 启动）后正常 | 命令输出 |
 
-未在模拟器覆盖：真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、Android 15/16 的强制 edge-to-edge 与 inset 表现（K-71，本机 AVD 只到 API 34）。这些条目仍需真机执行。
+未在模拟器覆盖：真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、Android 16 起 K-71 开关失效后的真正 `WindowInsets` 布局。这些条目仍需真机执行。
 
 - 7.5（Custom Tabs）：点击链路已在模拟器覆盖（`a.blank` → `CustomTabsIntent` → 外部 Activity；AOSP 镜像的接管方是 `org.chromium.webview_shell`，K-69 之前点击无反应）。真机只剩「Chrome Custom Tab 的页签外观/工具栏」这一层观感差异，交互动线由 `BrowserLinks` 注入脚本保证。
 - 3.6（删除设备）：安卓端没有设备管理入口——设备增删只在 PC 桌面面板，WebUI 只展示「在线设备」列表（`chat.js` 的 `renderDevices`）。这一条对安卓不适用，跟 `DIFFERENCES.md` 的「控制面板在原生侧」一致。
@@ -207,4 +213,4 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - 2.8：App 内 WebView 的上传已实测（见上）。外部手机浏览器（Chrome/厂商浏览器）走的是同一份 `upload.js` + 服务端 `POST /upload`，已由 `check-upload.ps1` 208 行契约与 A4-3 浏览器矩阵覆盖；真机补的是浏览器自身的文件选择器交互。
 - 6.x：AVD 只有虚拟 NAT（`wlan0 10.0.2.16` / `eth0 10.0.2.15`），关 Wi-Fi 后 `wlan0` 消失且 App 仍显示旧地址（PC 侧同样只在「刷新网卡」时重选 `PreferredIPIndex`，属 parity，不是安卓侧缺陷）；真实切换与热点要真机。
 - 7.1：模拟器的 `install -g` 只是预授权，把授权回收后再打开就能复现弹窗（见上表）；厂商 ROM 的额外拦截弹窗（安装未知应用/后台限制）仍需真机。
-- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观；**这条只在 API 35+ 真机上看得到效果**，本机无对应设备（API 35 模拟器也试过：镜像的 data 分区固定 6 GiB、按 1.2 倍预分配，要求 7.37 GB 空闲，本机不够，见 `STATUS.md` K-71），且该开关从 Android 16 起失效（届时必须改成真正的 `WindowInsets` 布局）。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。
+- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观。已在 API 35 模拟器（AVD `canyou35`）实测：视口 `innerH=754` dp 恰好等于屏高减去系统状态栏（49.5）与导航栏（48），`env(safe-area-inset-top)=0`，面板标题不被状态栏遮住（见上表「K-71（API 35 视口）」）。该开关从 Android 16 起失效，届时必须改成真正的 `WindowInsets` 布局——**Android 16 及以上的实际表现仍需真机验收**。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。
