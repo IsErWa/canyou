@@ -21,7 +21,7 @@
 | --- | --- | --- | --- | --- | --- |
 | ① | Android Emulator `canyou34`（`pixel_5`，AOSP `android-34` default x86_64，emulator 37.3.10 / WHPX） | Android 14（API 34） | 1080×2340 | Agent（自动续跑） | 2026-12-01 |
 | ② | Android Emulator `canyou35`（`pixel_5`，AOSP `android-35` default x86_64，emulator 37.3.10 / WHPX） | Android 15（API 35） | 1080×2340（dpr 2.75） | Agent | 2026-12-03 |
-| ③ |  |  |  |  |  |
+| ③ | Samsung Galaxy S23（真机） | Android 16（API 36） | 1080×2340（dpr 3.0） | Agent | 2026-12-04 |
 
 > ① 是模拟器，只能证明「应用逻辑 + 平台接线」，不能代替真机的休眠、厂商电源管理、真实网卡与系统授权弹窗；它跑通的子集单列在 §11。
 
@@ -205,12 +205,34 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 | 7.8（API 35 深色） | `cmd uimode night yes` 后重开工作区；再切回 | 深色 `data-theme=dark`、`body` 背景 `rgb(16, 20, 29)`；浅色 `rgb(244, 246, 250)`，与 API 34 一致 | `api35-workspace-dark.png` |
 | 备注（API 35 `am start`） | `adb shell am start -n …WorkspaceActivity -e url …` | API 35 抛 `SecurityException: Permission Denial: … not exported from uid`（`WorkspaceActivity` 是 `exported=false`，shell uid 2000 无权）；改用面板「浏览器打开」按钮（App 自身 context 启动）后正常 | 命令输出 |
 
-未在模拟器覆盖：真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、Android 16 起 K-71 开关失效后的真正 `WindowInsets` 布局。这些条目仍需真机执行。
+未在模拟器覆盖：真实 Wi-Fi/热点切换（6.x）、外部手机浏览器上传（2.8 的浏览器侧）、iOS Safari 与厂商浏览器（8.x）、2 GB+ 上传（2.7，模拟器写盘太慢）、Android 16 的真机窗口行为。2026-12-04 已用 Galaxy S23（Android 16 / API 36）补上 6.x、2.7、7.1、7.8、K-71 与 8.2 的目录页渲染，结果见 §12；仍未覆盖：iOS Safari（8.1）、Samsung Internet 等厂商浏览器（8.3）、外部手机浏览器上传（2.8）、Custom Tab 页签外观（7.5）、双机聊天（3.1/3.2）、`targetSdk 36` 后的真正 `WindowInsets` 布局。
 
 - 7.5（Custom Tabs）：点击链路已在模拟器覆盖（`a.blank` → `CustomTabsIntent` → 外部 Activity；AOSP 镜像的接管方是 `org.chromium.webview_shell`，K-69 之前点击无反应）。真机只剩「Chrome Custom Tab 的页签外观/工具栏」这一层观感差异，交互动线由 `BrowserLinks` 注入脚本保证。
 - 3.6（删除设备）：安卓端没有设备管理入口——设备增删只在 PC 桌面面板，WebUI 只展示「在线设备」列表（`chat.js` 的 `renderDevices`）。这一条对安卓不适用，跟 `DIFFERENCES.md` 的「控制面板在原生侧」一致。
 
 - 2.8：App 内 WebView 的上传已实测（见上）。外部手机浏览器（Chrome/厂商浏览器）走的是同一份 `upload.js` + 服务端 `POST /upload`，已由 `check-upload.ps1` 208 行契约与 A4-3 浏览器矩阵覆盖；真机补的是浏览器自身的文件选择器交互。
-- 6.x：AVD 只有虚拟 NAT（`wlan0 10.0.2.16` / `eth0 10.0.2.15`），关 Wi-Fi 后 `wlan0` 消失且 App 仍显示旧地址（PC 侧同样只在「刷新网卡」时重选 `PreferredIPIndex`，属 parity，不是安卓侧缺陷）；真实切换与热点要真机。
+- 6.x：AVD 只有虚拟 NAT（`wlan0 10.0.2.16` / `eth0 10.0.2.15`），关 Wi-Fi 后 `wlan0` 消失，模拟器造不出真实网段切换；真机上的换网刷新由 K-73 修复覆盖（通知每 tick 重扫 + `ConnectivityManager` 回调，见 §12）。原先「只在手动刷新时重选、属 parity」的判断不符合 PLAN 的验收要求（切换 Wi-Fi 后 IP 与二维码要刷新），已按缺陷处理。
 - 7.1：模拟器的 `install -g` 只是预授权，把授权回收后再打开就能复现弹窗（见上表）；厂商 ROM 的额外拦截弹窗（安装未知应用/后台限制）仍需真机。
-- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观。已在 API 35 模拟器（AVD `canyou35`）实测：视口 `innerH=754` dp 恰好等于屏高减去系统状态栏（49.5）与导航栏（48），`env(safe-area-inset-top)=0`，面板标题不被状态栏遮住（见上表「K-71（API 35 视口）」）。该开关从 Android 16 起失效，届时必须改成真正的 `WindowInsets` 布局——**Android 16 及以上的实际表现仍需真机验收**。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。
+- 窗口外观（K-71）：`targetSdk 35` 在 Android 15+ 会触发强制 edge-to-edge。当前用 `windowOptOutEdgeToEdgeEnforcement=true` 先关掉它，保持与 API 34 模拟器实测一致的外观。已在 API 35 模拟器（AVD `canyou35`）实测：视口 `innerH=754` dp 恰好等于屏高减去系统状态栏（49.5）与导航栏（48），`env(safe-area-inset-top)=0`，面板标题不被状态栏遮住（见上表「K-71（API 35 视口）」）。该开关在 Android 16 上仍对 `targetSdk ≤ 35` 生效（真机见 §12），`targetSdk` 升到 36 后必须改成真正的 `WindowInsets` 布局。验收时看：状态栏/导航栏是否遮住面板顶部标题、工作区是否出现双层留白。
+
+## 12. 真机实测记录（2026-12-04，Galaxy S23 / Android 16）
+
+环境：Samsung Galaxy S23，Android 16（API 36），1080×2340 / dpr 3.0，安装 `targetSdk 35` 的 debug APK；手机与主机同处一个 Wi-Fi。设备地址脱敏为 `192.0.2.18:8080`，热点场景脱敏为 `198.51.100.57:8080`、接入主机 `198.51.100.213`。截图在 `.toolchain/shots/`（过程图，不入库），命令同 §10。
+
+| 条目 | 操作 | 结果 | 证据 |
+| --- | --- | --- | --- |
+| 1.1 / 1.2 | 面板「启动服务」；主机 `GET http://192.0.2.18:8080/` | `ShareService isForeground=true foregroundId=1 types=0x40000000`；通知文案 `http://192.0.2.18:8080`；目录页 `200 / 132 827 B` | `real-panel-running.png` / `real-home-notif.png`（过程图） |
+| 1.3（Home） | 服务运行中按 Home 键 | `isForeground=true` 不变，带 did 的 `GET /` 仍 `200 / 132 827 B`，常驻通知还在 | 命令输出 |
+| 1.4（划卡） | 从最近任务划掉卡片（`input swipe 540 1100 540 100 100`） | **不通过**：One UI 8 把划卡当作强制停止——`ApplicationExitInfo #0 pid=2062 reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) description=stop com.iserwa.canyou due to MARs #2`，进程与 `ShareService` 一起消失、主机 `GET` 连不上；`stopWithTask=false` 在三星上不被遵守。重进 App 可恢复（见 1.6）。注：One UI 不支持 `am task remove`；第一次较轻的滑动只是切回 `WorkspaceActivity`，不算划卡。 | 命令输出 + `real-recents.png`（过程图）；坑位 K-74 |
+| 1.5（息屏 10 分钟） | `svc power stayon false` 后按电源键息屏，60 s 与 10 min 各取一次文件 | **不通过**：`mWakefulness=Dozing`；进程 6512 仍活着且 `isForeground=true`、`isFrozen=false`，但 `curl` 60 s 时 `MID-DL STATUS=000`、10 min 时 `END-GET STATUS=000`；手机本机 loopback `nc` 与 USB `adb forward` 同样 000、随后 adb 掉线。doze 白名单为空；当时电池保护上限 80%，USB 不在充电（`AC powered=false`），系统按纯电池进入深度 doze。属系统省电行为而非进程被杀；缓解方式见 K-75。 | 命令输出；坑位 K-75 |
+| 1.6（恢复） | 1.4 之后重进 App | 新进程 `pid=6512`，`ShareService isForeground=true`，通知文案与地址回来 | 命令输出 |
+| 2.7（2 GB+ 上传） | `Content-Length: 2147483649` 的 `POST /upload` | `413`、`{"ok":false,"message":"上传解析失败或文件过大",…}`、`Connection: close`，服务未中断。恰好 2 GiB（`2147483648`）不触发——判据是 `contentLength > maxBytes`，与代码里 Go 侧同形的严格大于一致 | `.toolchain/up413c-{headers,body}.txt`（过程文件） |
+| 6.1（换网刷新） | 关 Wi-Fi 再开；开热点（AP+STA 并发） | 关 Wi-Fi 后通知与面板立即刷新为「未找到局域网IP」；恢复 Wi-Fi 后地址回到 `192.0.2.18`；开热点后通知在一个 3 s 周期内切到 `198.51.100.57`，面板与二维码同步。修复前通知与面板都会停在旧地址，见 K-73。 | `real-wifi-off.png` / `real-net-off-fixed.png` / `real-hotspot-panel.png`（过程图） |
+| 6.2（仅移动数据） | 关 Wi-Fi、只留移动数据后看面板 | 判据同 PC：提示「未找到局域网IP」，不伪造可用地址 | `real-net-off-fixed.png`（过程图） |
+| 6.3（热点） | 主机接入手机热点后访问面板地址 | 通过：主机（`198.51.100.213`）`GET http://198.51.100.57:8080/` → `200 / 132 827 B`，目录页可打开 | `real-hotspot-index.html`（过程文件） |
+| 7.1（厂商权限） | 首次启动；SAF 选上传目录 | 通知权限走三星权限控制器弹窗，允许后正常；`MANAGE_EXTERNAL_STORAGE` 经 `appops` 核对为 `allow`。**厂商差异**：SAF 中 `Download` 根目录不可选（「无法使用此文件夹」），需新建/选择子目录（本次为 `Download/CanyouUpload`）后才能授权 | `real-perm-notif.png` / `real-saf-*.png` / `real-upload-set.png`（过程图） |
+| 7.8（深浅色） | 系统深色/浅色下开工作区，CDP 读 DOM | 深色 `data-theme=dark`、`bg=rgb(16, 20, 29)`；浅色 `bg=rgb(244, 246, 250)`，与模拟器一致 | `real-workspace-a16.png` / `real-workspace-a16-light.png`（过程图） |
+| K-71（Android 16 窗口） | 工作区 DevTools 读视口与 inset | `innerH=738` = `screen.height 780` − 状态栏 27 − 导航栏 15（CSS px），`env(safe-area-inset-top/bottom)=0`；`targetSdk 35` 下开关仍生效，面板标题不被系统栏遮挡 | 命令输出 |
+| 8.2（Android Chrome） | Chrome 打开面板地址 | 目录页正常渲染（经 `VIEW` intent 交给 Chrome）。下载/预览/视频拖动未逐项走 | `real-chrome-view.png`（过程图） |
+
+仍未执行：8.1 iOS Safari、8.3 Samsung Internet 等厂商浏览器、2.8 外部手机浏览器上传、7.5 Custom Tab 页签外观、3.1/3.2 双机聊天、`targetSdk 36` 的 `WindowInsets` 布局。

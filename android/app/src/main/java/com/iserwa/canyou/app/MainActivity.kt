@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -76,6 +79,7 @@ class MainActivity : Activity() {
     private var directory: String = ""
     private var uploadDirectory: String = ""
     private var zipMode: String = ZIP_MODE_STORE
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** 端口输入框程序化回填时不要触发「运行中改端口 → 自动重启」 */
     private var suppressPortWatcher = false
@@ -88,6 +92,12 @@ class MainActivity : Activity() {
         refreshIps()
         refreshStatus()
         requestNotificationPermission()
+        registerNetworkWatch()
+    }
+
+    override fun onDestroy() {
+        unregisterNetworkWatch()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -296,7 +306,44 @@ class MainActivity : Activity() {
         toggleButton.text = if (running) Texts.BUTTON_STOP else Texts.BUTTON_START
     }
 
-    private fun refreshIps() {
+    /** 换网时自动重扫，让面板地址与二维码跟上（系统事件不改用户落盘的选择） */
+    private fun registerNetworkWatch() {
+        if (networkCallback != null) return
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = refreshFromNetwork()
+            override fun onLost(network: Network) = refreshFromNetwork()
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+                refreshFromNetwork()
+        }
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        } catch (e: Exception) {
+            // 注册失败就退回纯手动「刷新」，不影响其余功能
+        }
+    }
+
+    private fun unregisterNetworkWatch() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        try {
+            manager.unregisterNetworkCallback(callback)
+        } catch (e: Exception) {
+            // Activity 已结束/回调未注册成功时忽略
+        }
+    }
+
+    private fun refreshFromNetwork() {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            refreshIps(saveOnSelect = false)
+            refreshStatus()
+        }
+    }
+
+    private fun refreshIps(saveOnSelect: Boolean = true) {
         ips = try {
             AndroidNetInfo.scan(this)
         } catch (e: Exception) {
@@ -315,7 +362,7 @@ class MainActivity : Activity() {
         ipSpinner.setOnItemSelectedListener(object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 refreshQr()
-                saveQuietly()
+                if (saveOnSelect) saveQuietly()
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit

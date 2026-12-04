@@ -28,6 +28,10 @@ open class Activity : Context() {
 
     val intent: Intent = Intent()
 
+    val isFinishing: Boolean = false
+
+    val isDestroyed: Boolean = false
+
     fun setContentView(view: View) = Unit
 
     fun requestPermissions(permissions: Array<String>, requestCode: Int) = Unit

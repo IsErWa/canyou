@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import com.iserwa.canyou.net.NetInfo
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -128,12 +129,18 @@ class ShareService : Service() {
         }
     }
 
-    /** 通知文案：`http://IP:端口 · 传输中 N`，没在跑就写「未运行」 */
+    /** 通知文案：`http://IP:端口 · 传输中 N`，没在跑就写「未运行」；每轮重新扫描网卡，换网后跟着变 */
     private fun statusText(): String {
         val controller = AppRuntime.controller ?: return Texts.STATUS_IDLE
         if (!controller.isRunning()) return Texts.STATUS_IDLE
         val config = controller.config()
-        val ip = config.selectedIp.ifEmpty { "127.0.0.1" }
+        val ips = try {
+            AndroidNetInfo.scan(this)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val ip = ips.getOrNull(NetInfo.preferredIndex(ips, config.selectedIp))?.ip
+            ?: return Texts.HINT_NO_IP
         val transfers = controller.activeTransfers()
         val base = "http://$ip:${controller.port()}"
         return if (transfers > 0) "$base · 传输中 $transfers" else base
