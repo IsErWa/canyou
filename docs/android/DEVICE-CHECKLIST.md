@@ -217,7 +217,7 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 
 ## 12. 真机实测记录（2026-12-04，Galaxy S23 / Android 16）
 
-环境：Samsung Galaxy S23，Android 16（API 36），1080×2340 / dpr 3.0，安装 `targetSdk 35` 的 debug APK；手机与主机同处一个 Wi-Fi。设备地址脱敏为 `192.0.2.18:8080`，热点场景脱敏为 `198.51.100.57:8080`、接入主机 `198.51.100.213`。截图在 `.toolchain/shots/`（过程图，不入库），命令同 §10。
+环境：Samsung Galaxy S23，Android 16（API 36），1080×2340 / dpr 3.0，安装 `targetSdk 35` 的 debug APK；手机与主机同处一个 Wi-Fi。设备地址脱敏为 `192.0.2.18:8080`，热点场景脱敏为 `198.51.100.57:8080`、接入主机 `198.51.100.213`。截图在 `.toolchain/shots/`（过程图，不入库），命令同 §10。测前先确认手机没有开全局代理/VPN：Clash TUN 会拦掉主机的入站 TCP（表现是服务明明在跑却连不上，见 K-76）。
 
 | 条目 | 操作 | 结果 | 证据 |
 | --- | --- | --- | --- |
