@@ -2,6 +2,7 @@ package android.content
 
 import android.content.res.AssetManager
 import android.content.res.Resources
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import java.io.File
 
@@ -44,6 +45,9 @@ open class Context {
     fun startService(intent: Intent): Any? = null
 
     fun checkSelfPermission(permission: String): Int = 0
+
+    /** 面板图标走应用自己的 vector drawable（`R.drawable.ic_*`），替身不解析资源，只保证类型正确 */
+    fun getDrawable(id: Int): Drawable? = null
 }
 
 class SharedPreferences {

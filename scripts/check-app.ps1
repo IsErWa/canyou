@@ -104,6 +104,9 @@ Assert-Wired "清单：划掉任务不杀服务" ($manifestText.Contains('androi
 Assert-Wired "清单：服务注册" ($manifestText.Contains('.app.ShareService'))
 Assert-Wired "清单：工作区 Activity" ($manifestText.Contains('.app.WorkspaceActivity'))
 Assert-Wired "清单：入口 Activity" ($manifestText.Contains('.app.MainActivity') -and $manifestText.Contains("android.intent.category.LAUNCHER"))
+Assert-Wired "图标：桌面同源自适应启动图标" ($manifestText.Contains('android:icon="@mipmap/ic_launcher"') -and $manifestText.Contains('android:roundIcon="@mipmap/ic_launcher"') -and (Test-Path (Join-Path $repo "android\app\src\main\res\mipmap-anydpi\ic_launcher.xml")) -and (Test-Path (Join-Path $repo "android\app\src\main\res\drawable-nodpi\ic_launcher_foreground.png")))
+$shareServiceText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\ShareService.kt") -Raw
+Assert-Wired "图标：共享通知使用静态品牌标识" ($shareServiceText.Contains('setSmallIcon(R.drawable.ic_stat_canyou)') -and -not $shareServiceText.Contains('stat_sys_download') -and (Test-Path (Join-Path $repo "android\app\src\main\res\drawable-nodpi\ic_stat_canyou.png")))
 Assert-Wired "清单：明文 HTTP（局域网无 TLS）" ($manifestText.Contains('android:usesCleartextTraffic="true"'))
 $gradleText = Get-Content (Join-Path $repo "android\app\build.gradle.kts") -Raw
 Assert-Wired "构建：Custom Tabs 依赖" ($gradleText.Contains("libs.androidx.browser"))
@@ -112,9 +115,16 @@ $versionsText = Get-Content (Join-Path $repo "android\gradle\libs.versions.toml"
 Assert-Wired "构建：androidx-browser 版本条目" ($versionsText.Contains("androidx-browser"))
 $themeText = Get-Content (Join-Path $repo "android\app\src\main\res\values\themes.xml") -Raw
 Assert-Wired "主题：Light（不跟随系统深色自动反色）" ($themeText.Contains("Theme.Material.Light.NoActionBar"))
+[xml]$themeXml = $themeText
+$panelTheme = $themeXml.resources.style | Where-Object { $_.name -eq "Theme.Canyou" }
+Assert-Wired "主题：面板光标与选中态统一蓝色" (($panelTheme.item | Where-Object { $_.name -eq "android:colorAccent" }).'#text' -eq "#285BDB" -and ($panelTheme.item | Where-Object { $_.name -eq "android:colorControlActivated" }).'#text' -eq "#285BDB")
 $mainText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\MainActivity.kt") -Raw
 $textsText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\Texts.kt") -Raw
 Assert-Wired "权限：通知被拒有可读提示" ($mainText.Contains("onRequestPermissionsResult") -and $mainText.Contains("MSG_NOTIFY_OFF") -and $textsText.Contains("MSG_NOTIFY_OFF"))
+Assert-Wired "面板：底部页签分页（主页/设置/限速）" ($mainText.Contains("buildTabBar") -and $mainText.Contains("selectTab") -and $textsText.Contains("TAB_SETTINGS") -and $textsText.Contains("TAB_BANDWIDTH"))
+Assert-Wired "面板：连接中心分组与真实二维码" ($mainText.Contains("Texts.GROUP_CONNECT") -and $mainText.Contains("Texts.GROUP_DIRECTORIES") -and $mainText.Contains("Texts.GROUP_CONNECTION") -and $mainText.Contains("QrCode.bitmap(address())"))
+Assert-Wired "面板：无滚动容器并按实际窗口测量" (-not $mainText.Contains("ScrollView") -and $mainText.Contains("override fun onMeasure") -and $manifestText.Contains('android:windowSoftInputMode="adjustResize"'))
+Assert-Wired "面板：完整地址同行展示" ($mainText.Contains('urlText.text = address()') -and $mainText.Contains('urlText.setSingleLine(true)'))
 $workspaceText = Get-Content (Join-Path $repo "android\app\src\main\java\com\iserwa\canyou\app\WorkspaceActivity.kt") -Raw
 Assert-Wired "桥接 1/7：did 注入 localStorage" ($workspaceText.Contains("localStorage.setItem"))
 Assert-Wired "桥接 2：没有 force-dark 调用" (-not $workspaceText.Contains("setForceDark"))

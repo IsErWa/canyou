@@ -8,7 +8,17 @@ object Build {
     }
 }
 
-class Bundle
+class Bundle {
+    private val ints = HashMap<String, Int>()
+
+    fun putInt(key: String, value: Int) {
+        ints[key] = value
+    }
+
+    fun getInt(key: String): Int = ints[key] ?: 0
+
+    fun getInt(key: String, defaultValue: Int): Int = ints[key] ?: defaultValue
+}
 
 interface IBinder
 

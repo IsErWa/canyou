@@ -3,11 +3,24 @@
     <!-- 页面自身的深/浅色由内联的 theme-bootstrap.js 决定，这里只给系统窗口一个中性底色，
          不启用任何 ForceDark（PLAN §6.4 第 2 条）。 -->
     <style name="Theme.Canyou" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#285BDB</item>
+        <item name="android:colorControlActivated">#285BDB</item>
         <!-- K-71：targetSdk 35 起 Android 15 会强制 edge-to-edge（状态栏透明、内容顶到屏幕边缘）。
              本机 AVD 只到 API 34，无法验证 inset 布局，所以先显式退出强制模式，保持与实测一致的外观。
              注意：Android 16 只对 targetSdk ≤ 35 继续认这个开关；升到 targetSdk 36 后失效，
              届时必须改成真正的 WindowInsets 处理。S23（Android 16 / targetSdk 35）已实测仍生效。 -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+        <item name="android:windowBackground">#F7F8FB</item>
+        <item name="android:statusBarColor">#F7F8FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#F7F8FB</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <!-- 多网卡选择用的系统列表弹窗：默认 Material 主题的强调色是青色，与本面板的蓝不一致 -->
+    <style name="Theme.Canyou.Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#285BDB</item>
+        <item name="android:windowBackground">#FFFFFF</item>
     </style>
 
     <!-- A3-4 第 2 条：WebView 看到的是宿主 Activity 的主题，不是 uiMode。

@@ -56,4 +56,20 @@ object Texts {
     const val MSG_NO_ADDRESS = "请先选择 IP 并输入合法端口"
     const val MSG_SERVICE_STARTED = "服务已启动"
     const val MSG_SERVICE_STOPPED = "服务已停止"
+
+    /** 安卓独有导航与分组文案，不进 PC 同字对比。 */
+    const val TAB_HOME = "主页"
+    const val TAB_SETTINGS = "设置"
+    const val TAB_BANDWIDTH = "限速"
+    const val HOME_SUBTITLE = "设备之间，轻松分享"
+    const val SETTINGS_SUBTITLE = "目录、连接与访问"
+    const val BANDWIDTH_SUBTITLE = "按设备与总带宽分别设置"
+    const val GROUP_LOCAL_SHARE = "本机共享"
+    const val GROUP_CONNECT = "扫码连接这台设备"
+    const val GROUP_DIRECTORIES = "共享目录"
+    const val GROUP_CONNECTION = "连接与访问"
+    const val GROUP_ZIP = "打包模式"
+    const val HINT_PORT_CHANGE = "端口范围 1–65535。运行中修改端口会自动重启服务。"
+    const val HINT_ZIP_STORE = "按原始大小打包"
+    const val HINT_ZIP_DEFLATE = "压缩内容后打包"
 }

@@ -18,6 +18,8 @@ open class Activity : Context() {
 
     protected open fun onCreate(savedInstanceState: Bundle?) = Unit
 
+    protected open fun onSaveInstanceState(outState: Bundle) = Unit
+
     protected open fun onResume() = Unit
 
     protected open fun onDestroy() = Unit

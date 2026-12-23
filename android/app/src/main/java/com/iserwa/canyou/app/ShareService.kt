@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import com.iserwa.canyou.R
 import com.iserwa.canyou.net.NetInfo
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -155,7 +156,7 @@ class ShareService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_canyou)
             .setContentTitle(Texts.WINDOW_TITLE)
             .setContentText(text)
             .setContentIntent(pending)

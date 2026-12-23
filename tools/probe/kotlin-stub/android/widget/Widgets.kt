@@ -1,7 +1,11 @@
 package android.widget
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.PorterDuff
+import android.graphics.Typeface
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
@@ -23,11 +27,39 @@ open class TextView(context: Context?) : View(context) {
 
     var textSize: Float = 0f
     var hint: CharSequence? = null
+    var gravity: Int = 0
+    var letterSpacing: Float = 0f
 
     fun setTextColor(color: Int) = Unit
+
+    fun setTextColor(color: ColorStateList?) = Unit
+
+    fun setHintTextColor(color: Int) = Unit
+
+    fun setTypeface(tf: Typeface?) = Unit
+
+    fun setTypeface(tf: Typeface?, style: Int) = Unit
+
+    fun setLineSpacing(add: Float, mult: Float) = Unit
+
+    fun setSingleLine(singleLine: Boolean) = Unit
+
+    fun setMaxLines(maxLines: Int) = Unit
+
+    fun setEllipsize(where: TextUtils.TruncateAt?) = Unit
+
+    fun setAllCaps(allCaps: Boolean) = Unit
+
+    fun setAutoSizeTextTypeUniformWithConfiguration(min: Int, max: Int, step: Int, unit: Int) = Unit
 }
 
 open class Button(context: Context?) : TextView(context)
+
+open class RadioButton(context: Context?) : Button(context) {
+    fun setChecked(checked: Boolean) = Unit
+
+    fun setButtonTintList(tint: ColorStateList?) = Unit
+}
 
 open class EditText(context: Context?) : TextView(context) {
     var inputType: Int = 0
@@ -36,10 +68,23 @@ open class EditText(context: Context?) : TextView(context) {
 }
 
 open class ImageView(context: Context?) : View(context) {
+
+    enum class ScaleType { FIT_CENTER, CENTER_CROP }
+
     fun setImageBitmap(bitmap: Bitmap?) = Unit
+
+    fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) = Unit
+
+    fun setScaleType(type: ScaleType) = Unit
+
+    fun setAdjustViewBounds(adjustViewBounds: Boolean) = Unit
+
+    fun setColorFilter(color: Int, mode: PorterDuff.Mode) = Unit
 }
 
-open class ScrollView(context: Context?) : ViewGroup(context)
+open class ScrollView(context: Context?) : ViewGroup(context) {
+    fun setFillViewport(fillViewport: Boolean) = Unit
+}
 
 open class LinearLayout(context: Context?) : ViewGroup(context) {
 
@@ -52,9 +97,13 @@ open class LinearLayout(context: Context?) : ViewGroup(context) {
     var gravity: Int = 0
 
     class LayoutParams : ViewGroup.LayoutParams {
+        var weight: Float = 0f
+
         constructor(width: Int, height: Int) : super(width, height)
 
-        constructor(width: Int, height: Int, weight: Float) : super(width, height, weight)
+        constructor(width: Int, height: Int, weight: Float) : super(width, height, weight) {
+            this.weight = weight
+        }
     }
 }
 
